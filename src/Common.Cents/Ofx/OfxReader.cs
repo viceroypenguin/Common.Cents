@@ -102,13 +102,31 @@ internal sealed partial class OfxReader
 	private SourceAccount? RegisterAccount(XElement statement)
 	{
 		var from = statement.Element("BANKACCTFROM") ?? statement.Element("CCACCTFROM") ?? statement.Element("INVACCTFROM");
-		if (from == null || Identity(from) is not { } identity)
+		var currency = statement.Text("CURDEF");
+		var key = string.Create(CultureInfo.InvariantCulture, $"account-{_document.Accounts.Count + 1}");
+		if (from == null)
 		{
-			Malformed(from ?? statement, "Missing statement account identifier.");
+			Malformed(statement, "Missing statement account identifier.");
 			return null;
 		}
 
-		var currency = statement.Text("CURDEF");
+		if (from.Text("ACCTID") is not { } id)
+		{
+			// Some QBO exporters leave ACCTID blank. Never merge these statements by bank alone.
+			Malformed(from.Element("ACCTID") ?? from, "Missing account ID. Assign the statement before importing.");
+			var unidentified = new SourceAccount
+			{
+				Key = key,
+				Name = from.Text("ACCTNAME") ?? "Unidentified account",
+				Kind = Kind(from),
+				Currency = currency,
+				InstitutionId = from.Text("BANKID") ?? from.Text("BROKERID"),
+			};
+			_document.Accounts.Add(key, unidentified);
+			return unidentified;
+		}
+
+		var identity = Identity(from, id);
 		if (_accounts.TryGetValue(identity, out var existing))
 		{
 			if (existing.Currency == null && currency != null)
@@ -121,7 +139,6 @@ internal sealed partial class OfxReader
 			return existing with { Currency = currency ?? existing.Currency };
 		}
 
-		var key = string.Create(CultureInfo.InvariantCulture, $"account-{_accounts.Count + 1}");
 		var account = new SourceAccount
 		{
 			Key = key,
@@ -136,34 +153,32 @@ internal sealed partial class OfxReader
 		return account;
 	}
 
-	private static AccountId? Identity(XElement account)
-	{
-		if (account.Text("ACCTID") is not { } id)
-			return null;
-
-		var kind = account.Name.LocalName switch
+	private static AccountKind Kind(XElement account) =>
+		account.Name.LocalName switch
 		{
 			"CCACCTFROM" or "CCACCTTO" => AccountKind.CreditCard,
 			"INVACCTFROM" or "INVACCTTO" => AccountKind.Investment,
 			_ => AccountKind.Bank,
 		};
-		return new()
+
+	private static AccountId Identity(XElement account, string id) =>
+		new()
 		{
-			Kind = kind,
+			Kind = Kind(account),
 			Id = id,
 			Institution = account.Text("BANKID") ?? account.Text("BROKERID"),
 			Branch = account.Text("BRANCHID"),
 			Type = account.Text("ACCTTYPE"),
 		};
-	}
 
 	private TransferReference? Transfer(XElement transaction, string? linkId)
 	{
 		var destination = transaction.Element("BANKACCTTO") ?? transaction.Element("CCACCTTO")
 			?? transaction.Element("INVACCTTO") ?? transaction.Element("INVACCTFROM");
-		if (destination == null || Identity(destination) is not { } identity)
+		if (destination == null || destination.Text("ACCTID") is not { } id)
 			return linkId == null ? null : new() { LinkId = linkId };
 
+		var identity = Identity(destination, id);
 		return new()
 		{
 			AccountKey = DestinationKey(identity),

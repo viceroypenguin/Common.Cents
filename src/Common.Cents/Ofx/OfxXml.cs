@@ -22,7 +22,8 @@ internal static class OfxXml
 				throw new XmlException("Missing OFX body.", innerException: null, firstLine, 1);
 
 			firstLine += text[..start].ReplaceLineEndings("\n").AsSpan().Count('\n');
-			text = CloseSgmlFields(text, start, cancellationToken);
+			// Some Web Connect exports end with a C string terminator.
+			text = CloseSgmlFields(text.TrimEnd('\0', '\r', '\n', ' ', '\t'), start, cancellationToken);
 		}
 
 		using var input = new StringReader(text);
@@ -91,5 +92,5 @@ internal static class OfxXml
 	private static bool IsScalar(string tag) => tag is
 		"TRNAMT" or "FITID" or "NAME" or "MEMO" or "CHECKNUM" or "REFNUM" or "PAYEEID" or "DTPOSTED" or "DTTRADE"
 		or "BALAMT" or "DTASOF" or "ACCTID" or "ACCTTYPE" or "BANKID" or "BROKERID" or "BRANCHID" or "CURDEF"
-		or "UNIQUEID" or "UNIQUEIDTYPE" or "UNITS" or "UNITPRICE" or "TOTAL" or "NUMERATOR" or "DENOMINATOR";
+		or "INTU.BID" or "INTU.USERID" or "UNIQUEID" or "UNIQUEIDTYPE" or "UNITS" or "UNITPRICE" or "TOTAL" or "NUMERATOR" or "DENOMINATOR";
 }

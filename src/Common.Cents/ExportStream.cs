@@ -39,27 +39,24 @@ internal sealed class ExportStream(ReadOnlyMemory<byte> prefix, Stream source) :
 
 		if (start.StartsWith("OFXHEADER:", StringComparison.OrdinalIgnoreCase))
 		{
-			using var header = new StringReader(start);
-			while (header.ReadLine() is { } line && !line.Contains('<', StringComparison.Ordinal))
+			// Web Connect headers can be wrapped onto a single line with adjacent fields.
+			var header = start.Split('<', 2)[0].Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
+			if (header.Contains("ENCODING:UTF", StringComparison.Ordinal)
+				|| header.Contains("ENCODING:UNICODE", StringComparison.Ordinal))
 			{
-				var pair = line.Split(':', 2, StringSplitOptions.TrimEntries);
-				if (pair.Length != 2)
-					continue;
+				return Encoding.UTF8;
+			}
 
-				if (pair[0].Equals("ENCODING", StringComparison.OrdinalIgnoreCase)
-					&& pair[1].ToUpperInvariant() is "UTF-8" or "UTF8" or "UNICODE")
-				{
-					return Encoding.UTF8;
-				}
+			if (header.Contains("CHARSET:1252", StringComparison.Ordinal)
+				|| header.Contains("CHARSET:WINDOWS-1252", StringComparison.Ordinal))
+			{
+				return CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
+			}
 
-				if (pair[0].Equals("CHARSET", StringComparison.OrdinalIgnoreCase))
-				{
-					if (pair[1] is "1252" or "WINDOWS-1252")
-						return CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
-
-					if (pair[1] is "ISO-8859-1" or "ISO8859-1")
-						return Encoding.Latin1;
-				}
+			if (header.Contains("CHARSET:ISO-8859-1", StringComparison.Ordinal)
+				|| header.Contains("CHARSET:ISO8859-1", StringComparison.Ordinal))
+			{
+				return Encoding.Latin1;
 			}
 		}
 

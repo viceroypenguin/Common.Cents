@@ -52,6 +52,10 @@ Investment statements can contain cash transactions, buys, sells, income, reinve
 
 The decoder buffers the OFX document, prohibits XML DTDs, and handles omitted SGML value end tags. It recognizes UTF-8, Windows-1252 and Latin-1 headers. A structurally invalid document can prevent recovery. Invalid values in an otherwise readable statement produce diagnostics without discarding other valid transactions.
 
+### Quicken and QuickBooks Web Connect
+
+OFX-based `.qfx` and `.qbo` files use the same reader. Both paths and streams report `FinancialFormat.Ofx` because the data can be identical. The reader accepts Intuit metadata, compact headers and trailing NULs. A statement with an empty account ID gets its own document-local account, a null `SourceId` and a diagnostic. Resolve it before importing.
+
 ## Building from source
 
 Install the .NET 11 SDK and the .NET 8, 10, and 11 runtimes. From the repository root, run
