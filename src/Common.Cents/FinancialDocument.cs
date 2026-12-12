@@ -48,6 +48,8 @@ public enum FinancialFormat
 	Mt940,
 	/// <summary>SWIFT interim transaction report.</summary>
 	Mt942,
+	/// <summary>BAI version 2 cash management balance reporting.</summary>
+	Bai2,
 }
 
 /// <summary>An account and its optional external identifiers, scoped to the institution.</summary>
