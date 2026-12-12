@@ -1,0 +1,82 @@
+using System.Text;
+
+namespace Common.Cents;
+
+/// <summary>Reads one financial document from a path or stream.</summary>
+public static class FinancialFile
+{
+	/// <summary>Reads a file and closes it before returning the document.</summary>
+	public static async Task<FinancialDocument> ReadAsync(
+		string path,
+		FinancialReadOptions? options = null,
+		CancellationToken cancellationToken = default
+	)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(path);
+		cancellationToken.ThrowIfCancellationRequested();
+
+		using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096,
+			FileOptions.Asynchronous | FileOptions.SequentialScan);
+		return await ReadAsync(stream, options, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Reads from the stream's current position and leaves it open. Seeking is not required.
+	/// Inspect <see cref="FinancialDocument.Diagnostics"/> before importing the result.
+	/// </summary>
+	public static async Task<FinancialDocument> ReadAsync(
+		Stream stream,
+		FinancialReadOptions? options = null,
+		CancellationToken cancellationToken = default
+	)
+	{
+		ArgumentNullException.ThrowIfNull(stream);
+		cancellationToken.ThrowIfCancellationRequested();
+		options ??= new();
+		if (!Enum.IsDefined(options.DateOrder) || !Enum.IsDefined(options.NumberFormat))
+			throw new ArgumentOutOfRangeException(nameof(options));
+
+		using var reader = new StreamReader(stream, options.Encoding ?? Encoding.UTF8, leaveOpen: true);
+		var lineNumber = 0;
+		while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+			lineNumber++;
+			if (string.IsNullOrWhiteSpace(line))
+				continue;
+
+			var format = DetectFormat(line.TrimStart());
+			return Failure(format, ReadDiagnosticCode.UnsupportedFormat, lineNumber, "No reader for this format.");
+		}
+
+		return Failure(FinancialFormat.Unknown, ReadDiagnosticCode.EmptyFile, 1, "The export is empty.");
+	}
+
+	private static FinancialFormat DetectFormat(string line)
+	{
+		if (line.StartsWith("!Type:", StringComparison.OrdinalIgnoreCase)
+			|| line.StartsWith("!Account", StringComparison.OrdinalIgnoreCase)
+			|| line.StartsWith("!Option:", StringComparison.OrdinalIgnoreCase)
+			|| line.StartsWith("!Clear:", StringComparison.OrdinalIgnoreCase))
+		{
+			return FinancialFormat.Qif;
+		}
+
+		if (line.StartsWith("OFXHEADER:", StringComparison.OrdinalIgnoreCase)
+			|| line.StartsWith("<OFX", StringComparison.OrdinalIgnoreCase)
+			|| line.StartsWith("<?OFX", StringComparison.OrdinalIgnoreCase)
+			|| line.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase))
+		{
+			return FinancialFormat.Ofx;
+		}
+
+		return FinancialFormat.Unknown;
+	}
+
+	private static FinancialDocument Failure(FinancialFormat format, ReadDiagnosticCode code, int line, string message) =>
+		new()
+		{
+			Format = format,
+			Diagnostics = [new() { Code = code, Line = line, Message = message }],
+		};
+}

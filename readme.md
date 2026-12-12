@@ -2,6 +2,36 @@
 
 Common.Cents is a .NET library in development for reading QIF and OFX exports into a single document of accounts, transactions, securities, prices, and balances.
 
+## Reading an export
+
+```csharp
+using Common.Cents;
+
+var options = new FinancialReadOptions { DateOrder = QifDateOrder.MonthDayYear };
+FinancialDocument document = await FinancialFile.ReadAsync(stream, options, cancellationToken);
+if (document.IsPartial)
+{
+    foreach (var issue in document.Diagnostics)
+        Console.WriteLine($"Line {issue.Line} ({issue.Code}) {issue.Message}");
+}
+```
+
+The path overload accepts the same options. The stream overload reads from the current position and leaves the stream open. Cancellation, invalid arguments, and I/O errors propagate to the caller. Check `IsPartial` before using the result. Diagnostics contain a stable code and a one-based source line.
+
+The document and its entries are records with named `init` properties. Use an object initializer when creating one in application code.
+
+```csharp
+var payment = new FinancialTransaction
+{
+    Date = new DateOnly(2025, 2, 1),
+    Details = new CashMovement { Amount = -12.50m, Currency = "USD", Payee = "Market" },
+};
+```
+
+Keys connect related records within a document. A transaction can have no account. Source transaction IDs are scoped to their account. Cash flows and changes in shares are signed. Each reported transfer remains separate so consumers can reconcile both sides. Consumers also decide how to post entries and adjust lots for a stock split.
+
+This first layer defines the API. Recognized formats return `UnsupportedFormat` until their readers are added.
+
 ## Building from source
 
 Install the .NET 11 SDK and the .NET 8, 10, and 11 runtimes. From the repository root, run
@@ -10,6 +40,7 @@ Install the .NET 11 SDK and the .NET 8, 10, and 11 runtimes. From the repository
 dotnet tool restore
 dotnet restore
 dotnet build -c Release --no-restore
+dotnet test -c Release --no-build
 dotnet pack -c Release --no-build -o nupkgs
 dotnet tool run dotnet-validate -- package local ./nupkgs/*.nupkg
 ```
