@@ -44,6 +44,10 @@ public enum FinancialFormat
 	Csv,
 	/// <summary>ISO 20022 bank-to-customer reporting (camt.052, camt.053 or camt.054).</summary>
 	Camt,
+	/// <summary>SWIFT customer statement.</summary>
+	Mt940,
+	/// <summary>SWIFT interim transaction report.</summary>
+	Mt942,
 }
 
 /// <summary>An account and its optional external identifiers, scoped to the institution.</summary>

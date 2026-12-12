@@ -1,6 +1,6 @@
 # Common.Cents
 
-Common.Cents is a .NET library in development for reading QIF, OFX, CSV and ISO 20022 bank exports into a single document of accounts, transactions, securities, prices, and balances.
+Common.Cents is a .NET library in development for reading QIF, OFX, CSV, ISO 20022 and SWIFT bank exports into a single document of accounts, transactions, securities, prices, and balances.
 
 ## Reading an export
 
@@ -72,6 +72,12 @@ The XML reader accepts bank-to-customer account reports (`camt.052`), statements
 The reader skips informational entries with a diagnostic and marks future entries as pending. An explicit counterparty IBAN links to a local account only when the match is unique. Each reported side remains separate.
 
 One bank entry becomes one cash movement. When a batch includes several transaction details, the reader emits allocations only if their currencies and amounts reconcile with the entry. Otherwise the entry stays intact with a diagnostic. The reader recognizes opening, closing, prior closing, interim and available balances.
+
+## SWIFT MT940 and MT942
+
+The reader recognizes tagged MT940 statements and MT942 intraday reports, including FIN envelopes. It uses the value date in field 61 and the currency from the balance or floor limit. It keeps the account owner reference in `Number`, the bank reference in `SourceTransactionId`, and continuation lines and field 86 in `Memo`. A reversed credit is negative and a reversed debit is positive. Dates use the 1950–2049 window.
+
+Opening, closing and available balances are reported independently of transaction amounts. The reader leaves bank-specific structured narrative codes intact.
 
 ## Building from source
 

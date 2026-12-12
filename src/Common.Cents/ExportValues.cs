@@ -47,6 +47,16 @@ internal static class ExportValues
 		}
 	}
 
+	// YYMMDD in statement formats. Avoid the host calendar's configurable two-digit year window.
+	public static DateOnly? CompactDate(string text)
+	{
+		if (text.Length != 6 || !text.All(char.IsAsciiDigit))
+			return null;
+
+		var full = (text[0] < '5' ? "20" : "19") + text;
+		return DateOnly.TryParseExact(full, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+	}
+
 	public static DateOnly? Date(string text, DateComponentOrder order, out bool ambiguous, bool qif = false)
 	{
 		ambiguous = false;
