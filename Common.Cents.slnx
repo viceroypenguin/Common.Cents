@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/.root/">
+    <File Path=".editorconfig" />
+    <File Path=".github/dependabot.yml" />
+    <File Path=".gitignore" />
+    <File Path="coverage-settings.xml" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="dotnet-tools.json" />
+    <File Path="global.json" />
+    <File Path="license.txt" />
+    <File Path="readme.md" />
+  </Folder>
+  <Folder Name="/.root/workflows/">
+    <File Path=".github/workflows/build.yml" />
+  </Folder>
+  <Folder Name="/Source/">
+    <Project Path="src/Common.Cents/Common.Cents.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="tests/Common.Cents.Tests/Common.Cents.Tests.csproj" />
+  </Folder>
+</Solution>

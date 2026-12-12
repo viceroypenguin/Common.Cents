@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+	<IsPackable>true</IsPackable>
+	<EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <PropertyGroup Label="NuGet">
+	<Title>Common.Cents</Title>
+	<Description>Read QIF and OFX exports into a common financial document.</Description>
+	<Authors>Common.Cents Developers</Authors>
+	<Copyright>© 2026 Common.Cents Developers</Copyright>
+	<PackageLicenseExpression>MIT</PackageLicenseExpression>
+	<PackageReadmeFile>readme.md</PackageReadmeFile>
+	<PackageTags>qif;ofx;finance;banking;investments</PackageTags>
+	<PublishRepositoryUrl>true</PublishRepositoryUrl>
+	<RepositoryUrl>https://github.com/viceroypenguin/Common.Cents</RepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+	<None Include="../../readme.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

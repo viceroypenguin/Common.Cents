@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+	<OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+	<Using Include="Xunit" />
+	<PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+	<!-- Upgrade the transitive version from the coverage extension on .NET 8. -->
+	<PackageReference Include="System.Text.Json" Condition="'$(TargetFramework)' == 'net8.0'" />
+	<PackageReference Include="xunit.v3.mtp-v2" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<ProjectReference Include="../../src/Common.Cents/Common.Cents.csproj" />
+  </ItemGroup>
+</Project>

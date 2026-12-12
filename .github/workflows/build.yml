@@ -1,0 +1,40 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          8.0.x
+          10.0.x
+          11.0.x
+
+    - name: Restore tools
+      run: dotnet tool restore
+    - name: Restore dependencies
+      run: dotnet restore
+    - name: Build
+      run: dotnet build -c Release --no-restore
+    - name: Test
+      if: hashFiles('tests/**/*Tests.cs') != ''
+      run: dotnet test -c Release --no-build --max-parallel-test-modules 1 -- --coverage --coverage-output-format cobertura --coverage-settings ./coverage-settings.xml
+    - name: Package
+      run: dotnet pack -c Release --no-build -o nupkgs
+    - name: Validate package
+      run: dotnet tool run dotnet-validate -- package local ./nupkgs/*.nupkg
