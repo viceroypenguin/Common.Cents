@@ -40,6 +40,8 @@ public enum FinancialFormat
 	Qif,
 	/// <summary>Open Financial Exchange.</summary>
 	Ofx,
+	/// <summary>A delimited bank or card transaction export.</summary>
+	Csv,
 }
 
 /// <summary>An account and its optional external identifiers, scoped to the institution.</summary>

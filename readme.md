@@ -1,6 +1,6 @@
 # Common.Cents
 
-Common.Cents is a .NET library in development for reading QIF and OFX exports into a single document of accounts, transactions, securities, prices, and balances.
+Common.Cents is a .NET library in development for reading QIF, OFX and CSV exports into a single document of accounts, transactions, securities, prices, and balances.
 
 ## Reading an export
 
@@ -55,6 +55,14 @@ The decoder buffers the OFX document, prohibits XML DTDs, and handles omitted SG
 ### Quicken and QuickBooks Web Connect
 
 OFX-based `.qfx` and `.qbo` files use the same reader. Both paths and streams report `FinancialFormat.Ofx` because the data can be identical. The reader accepts Intuit metadata, compact headers and trailing NULs. A statement with a missing account or empty account ID gets its own document-local account, a null `SourceId` and a diagnostic. Resolve it before importing.
+
+## CSV bank and card exports
+
+The first nonblank line must be a header. The reader recognizes comma, semicolon and tab delimiters, quoted fields, embedded newlines, escaped quotes and parentheses for negative amounts.
+
+- Supply `Date` (or a posting, booking or transaction date), plus a signed `Amount` or separate `Debit` and `Credit` columns. Withdrawals, deposits, outflows and inflows are recognized as equivalents. A row with both nonzero debits and credits is ambiguous and produces a diagnostic.
+- Optional columns include `Account`, `Transaction ID`, `Payee` or `Description`, `Memo`, `Number`, `Category`, `Currency` and `Balance`. A running balance needs an account.
+- Set `CsvOptions.DateOrder` and `CsvOptions.NumberFormat` for CSV field conventions. Use `Encoding` for text encoding. By default, use ISO dates such as `2025-03-04` to avoid ambiguity. Values must be numeric, without currency symbols.
 
 ## Building from source
 

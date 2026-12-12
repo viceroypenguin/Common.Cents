@@ -17,16 +17,16 @@ public readonly record struct QifOptions
 public enum QifDateOrder
 {
 	/// <summary>Accept unambiguous dates and report ambiguous dates without guessing.</summary>
-	Auto,
+	Auto = DateComponentOrder.Auto,
 
 	/// <summary>Month, day, year.</summary>
-	MonthDayYear,
+	MonthDayYear = DateComponentOrder.MonthDayYear,
 
 	/// <summary>Day, month, year.</summary>
-	DayMonthYear,
+	DayMonthYear = DateComponentOrder.DayMonthYear,
 
 	/// <summary>Year, month, day.</summary>
-	YearMonthDay,
+	YearMonthDay = DateComponentOrder.YearMonthDay,
 }
 
 /// <summary>Numeric conventions for amounts, prices and quantities in QIF.</summary>

@@ -1,8 +1,8 @@
 using System.Globalization;
 
-namespace Common.Cents.Qif;
+namespace Common.Cents;
 
-internal static class QifValues
+internal static class ExportValues
 {
 	private static readonly NumberFormatInfo DecimalComma = new()
 	{
@@ -10,9 +10,9 @@ internal static class QifValues
 		NumberGroupSeparator = ".",
 	};
 
-	public static decimal? Number(string text, QifNumberFormat format)
+	public static decimal? Number(string text, bool decimalComma)
 	{
-		var info = format == QifNumberFormat.DecimalComma ? DecimalComma : NumberFormatInfo.InvariantInfo;
+		var info = decimalComma ? DecimalComma : NumberFormatInfo.InvariantInfo;
 		var groups = text.TrimStart('+', '-').Split(info.NumberDecimalSeparator)[0].Split(info.NumberGroupSeparator);
 		// Decimal.TryParse accepts "1,25" as 125 with a decimal point. Require complete groups.
 		if (groups.Length > 1 && (groups[0].Length is < 1 or > 3 || groups.Skip(1).Any(g => g.Length != 3)))
@@ -22,21 +22,21 @@ internal static class QifValues
 		return decimal.TryParse(text, Styles, info, out var value) ? value : null;
 	}
 
-	public static decimal? Price(string text, QifNumberFormat format)
+	public static decimal? Price(string text, bool decimalComma)
 	{
 		if (!text.Contains('/', StringComparison.Ordinal))
-			return Number(text, format);
+			return Number(text, decimalComma);
 
 		var fraction = text.Split('/', StringSplitOptions.TrimEntries);
 		var parts = fraction[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
 		if (fraction.Length != 2 || parts.Length is not (1 or 2)
-			|| Number(parts[^1], format) is not { } numerator || numerator < 0m
-			|| Number(fraction[1], format) is not { } denominator || denominator <= 0m)
+			|| Number(parts[^1], decimalComma) is not { } numerator || numerator < 0m
+			|| Number(fraction[1], decimalComma) is not { } denominator || denominator <= 0m)
 		{
 			return null;
 		}
 
-		var whole = parts.Length == 2 ? Number(parts[0], format) : 0m;
+		var whole = parts.Length == 2 ? Number(parts[0], decimalComma) : 0m;
 		try
 		{
 			return whole + (whole < 0 ? -numerator : numerator) / denominator;
@@ -47,7 +47,7 @@ internal static class QifValues
 		}
 	}
 
-	public static DateOnly? Date(string text, QifDateOrder order, out bool ambiguous)
+	public static DateOnly? Date(string text, DateComponentOrder order, out bool ambiguous, bool qif = false)
 	{
 		ambiguous = false;
 		var parts = text.Split(['/', '\'', '-', '.'], 3, StringSplitOptions.TrimEntries);
@@ -55,7 +55,7 @@ internal static class QifValues
 			return null;
 
 		// Some bank exports append the payee directly after a three-digit year since 1900.
-		if (parts[2].Length > 3 && parts[2][0] is '0' or '1' && char.IsLetter(parts[2][3]))
+		if (qif && parts[2].Length > 3 && parts[2][0] is '0' or '1' && char.IsLetter(parts[2][3]))
 			parts[2] = parts[2][..3];
 
 		if (parts.Any(p => p.Length is 0 or > 4 || !p.All(char.IsAsciiDigit)))
@@ -65,8 +65,8 @@ internal static class QifValues
 		var second = int.Parse(parts[1], CultureInfo.InvariantCulture);
 		var third = int.Parse(parts[2], CultureInfo.InvariantCulture);
 		if (parts[0].Length == 4)
-			order = QifDateOrder.YearMonthDay;
-		else if (order == QifDateOrder.Auto)
+			order = DateComponentOrder.YearMonthDay;
+		else if (order == DateComponentOrder.Auto)
 		{
 			if (first != second && first is >= 1 and <= 12 && second is >= 1 and <= 12)
 			{
@@ -74,20 +74,22 @@ internal static class QifValues
 				return null;
 			}
 
-			order = first > 12 ? QifDateOrder.DayMonthYear : QifDateOrder.MonthDayYear;
+			order = first > 12 ? DateComponentOrder.DayMonthYear : DateComponentOrder.MonthDayYear;
 		}
 
 		var (year, month, day) = order switch
 		{
-			QifDateOrder.YearMonthDay => (first, second, third),
-			QifDateOrder.DayMonthYear => (third, second, first),
-			QifDateOrder.MonthDayYear => (third, first, second),
-			QifDateOrder.Auto => throw new InvalidOperationException("Unresolved date order."),
+			DateComponentOrder.YearMonthDay => (first, second, third),
+			DateComponentOrder.DayMonthYear => (third, second, first),
+			DateComponentOrder.MonthDayYear => (third, first, second),
+			DateComponentOrder.Auto => throw new InvalidOperationException("Unresolved date order."),
 			_ => throw new ArgumentOutOfRangeException(nameof(order)),
 		};
-		var yearLength = parts[order == QifDateOrder.YearMonthDay ? 0 : 2].Length;
+		var yearLength = parts[order == DateComponentOrder.YearMonthDay ? 0 : 2].Length;
 		if (yearLength <= 2)
 			year += text.Contains('\'', StringComparison.Ordinal) || year < 50 ? 2000 : 1900;
+		else if (!qif && yearLength == 3)
+			return null;
 		else if (yearLength == 3)
 			year += 1900;
 
@@ -96,4 +98,12 @@ internal static class QifValues
 
 		return new DateOnly(year, month, day);
 	}
+}
+
+internal enum DateComponentOrder
+{
+	Auto,
+	MonthDayYear,
+	DayMonthYear,
+	YearMonthDay,
 }

@@ -1,0 +1,4 @@
+Transaction Date,Post Date,Account,Transaction ID,Payee,Amount,Currency,Category,Memo,Balance
+2025-01-31,2025-02-01,Main,0001,"Cafe, Inc.","-1,002.50",USD,Food,"Lunch ""special""
+and tip",997.50
+2025-02-02,2025-02-03,Main,0002,Client,25.00,USD,Sales,,1022.50
