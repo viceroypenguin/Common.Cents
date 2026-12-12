@@ -1,6 +1,6 @@
 # Common.Cents
 
-Common.Cents is a .NET library in development for reading QIF, OFX and CSV exports into a single document of accounts, transactions, securities, prices, and balances.
+Common.Cents is a .NET library in development for reading QIF, OFX, CSV and ISO 20022 bank exports into a single document of accounts, transactions, securities, prices, and balances.
 
 ## Reading an export
 
@@ -64,6 +64,12 @@ The first nonblank line must be a header. The reader recognizes comma, semicolon
 - Optional columns include `Account`, `Transaction ID`, `Payee` or `Description`, `Memo`, `Number`, `Category`, `Currency` and `Balance`. The reader also recognizes `IBAN`, `Ref`, `Num` and `CCY`. Running balances without an account have a null account key.
 - A row labeled `Opening Balance` in the description with a balance, no transaction ID and a blank or zero amount contributes only an opening balance.
 - Set `CsvOptions.DateOrder` and `CsvOptions.NumberFormat` for CSV field conventions. Use `Encoding` for text encoding. By default, use ISO dates such as `2025-03-04` to avoid ambiguity. Values must be numeric, without currency symbols.
+
+## ISO 20022 bank statements
+
+The XML reader accepts bank-to-customer account reports (`camt.052`), statements (`camt.053`) and debit/credit notifications (`camt.054`). It uses the booking date when present, otherwise the value date. Credit and debit indicators determine signs. A reversal keeps its reported direction. Check `IsReversal` and `ClearingStatus.Pending` before posting.
+
+One bank entry becomes one cash movement. When a batch includes several transaction details, the reader emits allocations only if their currencies and amounts reconcile with the entry. Otherwise the entry stays intact with a diagnostic. The reader recognizes opening, closing, interim and available balances.
 
 ## Building from source
 

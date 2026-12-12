@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Xml;
 using System.Xml.Linq;
 
 namespace Common.Cents.Ofx;
@@ -22,36 +21,8 @@ internal sealed partial class OfxReader
 		public string? Type { get; init; }
 	}
 
-	public async Task<FinancialDocument> ReadAsync(string text, int firstLine, CancellationToken cancellationToken)
+	public FinancialDocument Read(XElement root, CancellationToken cancellationToken)
 	{
-		XElement root;
-		try
-		{
-			root = await OfxXml.LoadAsync(text, firstLine, cancellationToken).ConfigureAwait(false);
-		}
-		catch (XmlException ex)
-		{
-			_document.Report(ReadDiagnosticCode.MalformedRecord, Math.Max(ex.LineNumber, firstLine), "Malformed OFX document.");
-			return _document.Build();
-		}
-
-		if (root.Name != "OFX")
-		{
-			return new()
-			{
-				Format = FinancialFormat.Unknown,
-				Diagnostics =
-				[
-					new()
-					{
-						Code = ReadDiagnosticCode.UnsupportedFormat,
-						Line = root.Line(),
-						Message = "Expected an OFX document.",
-					},
-				],
-			};
-		}
-
 		// Register every account before resolving transfers. Statements may share an account or a FITID.
 		var failed = new HashSet<XElement>();
 		foreach (var status in root.Descendants("STATUS"))
