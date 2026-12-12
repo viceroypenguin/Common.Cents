@@ -1,4 +1,4 @@
-using System.Text;
+using Common.Cents.Ofx;
 using Common.Cents.Qif;
 
 namespace Common.Cents;
@@ -47,8 +47,9 @@ public static class FinancialFile
 		cancellationToken.ThrowIfCancellationRequested();
 		options ??= new();
 
-		using var qifProbe = new QifLegacySectionProbe(stream);
-		using var reader = new StreamReader(qifProbe, options.Encoding ?? Encoding.UTF8, leaveOpen: true);
+		using var input = await ExportStream.OpenAsync(stream, cancellationToken).ConfigureAwait(false);
+		using var qifProbe = new QifLegacySectionProbe(input);
+		using var reader = new StreamReader(qifProbe, options.Encoding ?? input.DetectEncoding(), leaveOpen: true);
 		var lineNumber = 0;
 
 		while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
@@ -70,6 +71,13 @@ public static class FinancialFile
 					throw new ArgumentOutOfRangeException(nameof(options), "Invalid QIF date order or number format.");
 
 				return await new QifReader(qifOptions, qifProbe).ReadAsync(reader, line, lineNumber, cancellationToken).ConfigureAwait(false);
+			}
+
+			if (format == FinancialFormat.Ofx)
+			{
+				var rest = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+				var text = line.TrimStart() + "\n" + rest;
+				return await new OfxReader().ReadAsync(text, lineNumber, cancellationToken).ConfigureAwait(false);
 			}
 
 			return Failure(format, ReadDiagnosticCode.UnsupportedFormat, lineNumber, "No reader for this format.");

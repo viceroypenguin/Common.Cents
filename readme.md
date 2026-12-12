@@ -42,7 +42,13 @@ The reader follows account and section changes in Quicken-style and Microsoft Mo
 - A share addition with a memo reporting zero shares and a missing or zero quantity produces a `QifZeroShareAddition` warning. A price row with an empty price field produces a `MissingQifPrice` warning. The reader skips both kinds of record.
 - Unsupported actions, class and memorized-transaction sections, and malformed records produce diagnostics. Valid records remain available.
 
-OFX input returns `UnsupportedFormat` until the OFX reader is added.
+## OFX
+
+Common.Cents accepts OFX 1.x SGML with an `OFXHEADER` and OFX 2.x XML. It reads bank, credit card and investment statements. The reader keeps the calendar date at the source, uses the statement or transaction currency when supplied, and preserves each account's `FITID` values. It reads ledger and available balances, investment cash, security information, and dated prices.
+
+Investment statements can contain cash transactions, buys, sells, income, reinvestments, returns of capital, transfers of shares, and splits. A split preserves the reported numerator, denominator, old and new units, and fractional cash when supplied. Other actions produce `UnsupportedInvestmentAction`.
+
+The decoder buffers the OFX document, prohibits XML DTDs, and handles omitted SGML value end tags. It recognizes UTF-8, Windows-1252 and Latin-1 headers. A structurally invalid document can prevent recovery. Invalid values in an otherwise readable statement produce diagnostics without discarding other valid transactions.
 
 ## Building from source
 
