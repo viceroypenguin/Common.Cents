@@ -17,5 +17,6 @@
 
   <ItemGroup>
 	<ProjectReference Include="../../src/Common.Cents/Common.Cents.csproj" />
+	<None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

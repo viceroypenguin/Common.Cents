@@ -7,7 +7,10 @@ Common.Cents is a .NET library in development for reading QIF and OFX exports in
 ```csharp
 using Common.Cents;
 
-var options = new FinancialReadOptions { DateOrder = QifDateOrder.MonthDayYear };
+var options = new FinancialReadOptions
+{
+    QifOptions = new() { DateOrder = QifDateOrder.MonthDayYear },
+};
 FinancialDocument document = await FinancialFile.ReadAsync(stream, options, cancellationToken);
 if (document.IsPartial)
 {
@@ -30,7 +33,16 @@ var payment = new FinancialTransaction
 
 Keys connect related records within a document. Transactions and balances can have a null account key when the export omits the account. Source transaction IDs are scoped to their account. Cash flows and changes in shares are signed. Each reported transfer remains separate so consumers can reconcile both sides. Consumers also decide how to post entries and adjust lots for a stock split.
 
-This first layer defines the API. Recognized formats return `UnsupportedFormat` until their readers are added.
+## QIF
+
+The reader follows account and section changes in Quicken-style and Microsoft Money exports. It reads banking, credit card, cash, asset and liability records, split allocations, account balances, categories, securities and quoted prices. A bank export without an account keeps a null account key. Bracketed transfer destinations keep their names even if the account is absent.
+
+- The default date order accepts unambiguous dates. For `03/04/24` it reports `AmbiguousDate` and skips the record. Set `QifOptions.DateOrder` to `MonthDayYear`, `DayMonthYear`, or `YearMonthDay` and read again. Two-digit years use 1950–2049, with apostrophe years in the 2000s.
+- The default number format is `1,234.56`. Set `QifOptions.NumberFormat` to `QifNumberFormat.DecimalComma` for `1.234,56`. Use `Encoding` to override UTF-8 for older exports. A byte order mark takes precedence.
+- Investment events include purchases, sales, distributions, reinvestments, cash and share transfers, and stock splits. For Quicken's `NStkSplit`, `Q20` gives a ratio of 2 and `Q5` gives 0.5.
+- Unsupported actions, class and memorized-transaction sections, and malformed records produce diagnostics. Valid records remain available. The reader does not infer renames or match transfers from transaction history.
+
+OFX input returns `UnsupportedFormat` until the OFX reader is added.
 
 ## Building from source
 

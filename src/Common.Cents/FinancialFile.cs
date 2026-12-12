@@ -1,4 +1,5 @@
 using System.Text;
+using Common.Cents.Qif;
 
 namespace Common.Cents;
 
@@ -58,6 +59,15 @@ public static class FinancialFile
 				continue;
 
 			var format = DetectFormat(line.TrimStart());
+			if (format == FinancialFormat.Qif)
+			{
+				var qifOptions = options.QifOptions;
+				if (!Enum.IsDefined(qifOptions.DateOrder) || !Enum.IsDefined(qifOptions.NumberFormat))
+					throw new ArgumentOutOfRangeException(nameof(options), "Invalid QIF date order or number format.");
+
+				return await new QifReader(qifOptions).ReadAsync(reader, line, lineNumber, cancellationToken).ConfigureAwait(false);
+			}
+
 			return Failure(format, ReadDiagnosticCode.UnsupportedFormat, lineNumber, "No reader for this format.");
 		}
 
