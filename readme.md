@@ -28,7 +28,7 @@ var payment = new FinancialTransaction
 };
 ```
 
-Keys connect related records within a document. A transaction can have no account. Source transaction IDs are scoped to their account. Cash flows and changes in shares are signed. Each reported transfer remains separate so consumers can reconcile both sides. Consumers also decide how to post entries and adjust lots for a stock split.
+Keys connect related records within a document. Transactions and balances can have a null account key when the export omits the account. Source transaction IDs are scoped to their account. Cash flows and changes in shares are signed. Each reported transfer remains separate so consumers can reconcile both sides. Consumers also decide how to post entries and adjust lots for a stock split.
 
 This first layer defines the API. Recognized formats return `UnsupportedFormat` until their readers are added.
 

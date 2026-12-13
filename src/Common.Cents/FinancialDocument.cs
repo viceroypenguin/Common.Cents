@@ -137,11 +137,11 @@ public sealed record SecurityPrice
 	public string? Currency { get; init; }
 }
 
-/// <summary>A reported account balance. The date can be absent in the source.</summary>
+/// <summary>A reported balance. The account key and date are null when absent from the export.</summary>
 public sealed record BalanceSnapshot
 {
 	/// <summary>The document-local account key, if the export identifies the account.</summary>
-	public required string AccountKey { get; init; }
+	public string? AccountKey { get; init; }
 
 	/// <summary>The reported balance date, if supplied.</summary>
 	public DateOnly? Date { get; init; }

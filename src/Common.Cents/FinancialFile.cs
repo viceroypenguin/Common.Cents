@@ -31,6 +31,9 @@ public static class FinancialFile
 	)
 	{
 		ArgumentNullException.ThrowIfNull(stream);
+		if (!stream.CanRead)
+			throw new ArgumentException("The stream must be readable.", nameof(stream));
+
 		cancellationToken.ThrowIfCancellationRequested();
 		options ??= new();
 		if (!Enum.IsDefined(options.DateOrder) || !Enum.IsDefined(options.NumberFormat))
@@ -55,7 +58,7 @@ public static class FinancialFile
 	private static FinancialFormat DetectFormat(string line)
 	{
 		if (line.StartsWith("!Type:", StringComparison.OrdinalIgnoreCase)
-			|| line.StartsWith("!Account", StringComparison.OrdinalIgnoreCase)
+			|| line.TrimEnd().Equals("!Account", StringComparison.OrdinalIgnoreCase)
 			|| line.StartsWith("!Option:", StringComparison.OrdinalIgnoreCase)
 			|| line.StartsWith("!Clear:", StringComparison.OrdinalIgnoreCase))
 		{

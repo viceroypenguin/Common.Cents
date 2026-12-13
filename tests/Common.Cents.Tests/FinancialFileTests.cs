@@ -61,6 +61,25 @@ public sealed class FinancialFileTests
 	}
 
 	[Fact]
+	public async Task UnreadableStreamIsRejectedBeforeReading()
+	{
+		using var stream = new MemoryStream();
+		stream.Close();
+		await Assert.ThrowsAsync<ArgumentException>("stream",
+			() => FinancialFile.ReadAsync(stream, cancellationToken: TestContext.Current.CancellationToken));
+	}
+
+	[Fact]
+	public async Task DetectionUsesCurrentPositionAndRejectsUnrelatedHeaders()
+	{
+		using var stream = new MemoryStream("!Type:Bank\n!Accounting report"u8.ToArray()) { Position = 11 };
+		var result = await FinancialFile.ReadAsync(stream, cancellationToken: TestContext.Current.CancellationToken);
+		Assert.Equal(FinancialFormat.Unknown, result.Format);
+		Assert.Equal(ReadDiagnosticCode.UnsupportedFormat, Assert.Single(result.Diagnostics).Code);
+		Assert.True(stream.CanRead);
+	}
+
+	[Fact]
 	public void DocumentDefaultsToEmptyCollections()
 	{
 		var document = new FinancialDocument { Format = FinancialFormat.Qif };
