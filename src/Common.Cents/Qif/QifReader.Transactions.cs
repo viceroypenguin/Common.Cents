@@ -11,7 +11,7 @@ internal sealed partial class QifReader
 		if (details == null)
 			return;
 
-		var (category, transfer) = Destination(Get('L')?.Value);
+		var (category, transfer) = Destination(Get('L'));
 		details = details with
 		{
 			Payee = Get('P')?.Value,
@@ -37,6 +37,12 @@ internal sealed partial class QifReader
 		var splits = new List<SplitAllocation>();
 		for (var i = 0; i < _fields.Count; i++)
 		{
+			if (_fields[i].Code == '$')
+			{
+				Malformed(_fields[i].Line, "Split amount without a split category.");
+				return null;
+			}
+
 			if (_fields[i].Code != 'S')
 				continue;
 
@@ -49,7 +55,15 @@ internal sealed partial class QifReader
 				if (field.Code == 'E')
 					memo = field.Value;
 				else if (field.Code == '$')
+				{
+					if (value != null)
+					{
+						Malformed(field.Line, "Duplicate split amount.");
+						return null;
+					}
+
 					value = field;
+				}
 			}
 
 			if (value == null)
@@ -61,7 +75,7 @@ internal sealed partial class QifReader
 			if (Number(value) is not { } splitAmount)
 				return null;
 
-			var (category, transfer) = Destination(start.Value);
+			var (category, transfer) = Destination(start);
 			splits.Add(new()
 			{
 				Amount = splitAmount,
@@ -71,12 +85,25 @@ internal sealed partial class QifReader
 			});
 		}
 
+		if (splits.Count != 0)
+		{
+			try
+			{
+				if (splits.Sum(s => s.Amount) != amount)
+					Malformed(Get('S')!.Line, "Split amounts do not add up to the transaction amount.");
+			}
+			catch (OverflowException)
+			{
+				Malformed(Get('S')!.Line, "Split total exceeds the supported range.");
+			}
+		}
+
 		return new() { Amount = amount, Splits = splits.AsReadOnly() };
 	}
 
-	private (string? Category, TransferReference? Transfer) Destination(string? text)
+	private (string? Category, TransferReference? Transfer) Destination(Field? field)
 	{
-		if (string.IsNullOrWhiteSpace(text))
+		if (field?.Value is not { } text)
 			return (null, null);
 
 		// Investment records can supply both a category and a transfer, separated by '|'.
@@ -84,8 +111,14 @@ internal sealed partial class QifReader
 		TransferReference? transfer = null;
 		foreach (var part in text.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
 		{
-			if (part[0] == '[' && part.IndexOf(']', StringComparison.Ordinal) is > 1 and var end)
-				transfer = new() { AccountName = part[1..end] };
+			if (part[0] == '[')
+			{
+				var end = part.IndexOf(']', StringComparison.Ordinal);
+				if (end <= 1 || string.IsNullOrWhiteSpace(part[1..end]))
+					Malformed(field.Line, "Invalid transfer destination.");
+				else
+					transfer = new() { AccountName = part[1..end] };
+			}
 			else if (part.Split('/', 2)[0] is { Length: > 0 } name)
 			{
 				category = name;

@@ -27,18 +27,19 @@ internal static class QifValues
 		if (!text.Contains('/', StringComparison.Ordinal))
 			return Number(text, format);
 
-		var parts = text.Split([' ', '/'], StringSplitOptions.RemoveEmptyEntries);
-		if (parts.Length is not (2 or 3)
-			|| Number(parts[^2], format) is not { } numerator
-			|| Number(parts[^1], format) is not { } denominator || denominator <= 0m)
+		var fraction = text.Split('/', StringSplitOptions.TrimEntries);
+		var parts = fraction[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		if (fraction.Length != 2 || parts.Length is not (1 or 2)
+			|| Number(parts[^1], format) is not { } numerator || numerator < 0m
+			|| Number(fraction[1], format) is not { } denominator || denominator <= 0m)
 		{
 			return null;
 		}
 
-		var whole = parts.Length == 3 ? Number(parts[0], format) : 0m;
+		var whole = parts.Length == 2 ? Number(parts[0], format) : 0m;
 		try
 		{
-			return whole + (numerator / denominator);
+			return whole + (whole < 0 ? -numerator : numerator) / denominator;
 		}
 		catch (OverflowException)
 		{
@@ -63,17 +64,17 @@ internal static class QifValues
 		var first = int.Parse(parts[0], CultureInfo.InvariantCulture);
 		var second = int.Parse(parts[1], CultureInfo.InvariantCulture);
 		var third = int.Parse(parts[2], CultureInfo.InvariantCulture);
-		if (order == QifDateOrder.Auto)
+		if (parts[0].Length == 4)
+			order = QifDateOrder.YearMonthDay;
+		else if (order == QifDateOrder.Auto)
 		{
-			if (parts[0].Length == 4)
-				order = QifDateOrder.YearMonthDay;
-			else if (first != second && first is >= 1 and <= 12 && second is >= 1 and <= 12)
+			if (first != second && first is >= 1 and <= 12 && second is >= 1 and <= 12)
 			{
 				ambiguous = true;
 				return null;
 			}
-			else
-				order = first > 12 ? QifDateOrder.DayMonthYear : QifDateOrder.MonthDayYear;
+
+			order = first > 12 ? QifDateOrder.DayMonthYear : QifDateOrder.MonthDayYear;
 		}
 
 		var (year, month, day) = order switch

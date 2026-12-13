@@ -16,7 +16,7 @@ internal sealed partial class QifReader(QifOptions options)
 
 	private readonly DocumentBuilder _document = new(FinancialFormat.Qif);
 	private readonly List<Field> _fields = [];
-	private readonly List<SecurityPrice> _prices = [];
+	private readonly List<(SecurityPrice Price, int Line)> _prices = [];
 	private Section _section;
 	private string? _account;
 
@@ -66,6 +66,9 @@ internal sealed partial class QifReader(QifOptions options)
 	{
 		if (_fields.Count == 0)
 			return;
+
+		if (_section == Section.Account)
+			_account = null;
 
 		Malformed(_fields[0].Line, "Missing ^ at the end of the record.");
 		_fields.Clear();
@@ -121,6 +124,9 @@ internal sealed partial class QifReader(QifOptions options)
 				ReadTransaction();
 				break;
 			case Section.Account or Section.Category or Section.Security when name == null:
+				if (_section == Section.Account)
+					_account = null;
+
 				Malformed(_fields[0].Line, "Missing name.");
 				break;
 			case Section.Account:
@@ -191,19 +197,19 @@ internal sealed partial class QifReader(QifOptions options)
 		if (price == null)
 			_document.Report(ReadDiagnosticCode.InvalidNumber, field.Line, "Invalid security price.");
 		else if (Date(text[(last + 1)..].Trim(' ', '"'), field.Line) is { } date)
-			_prices.Add(new() { SecurityKey = symbol, Date = date, Price = price.Value });
+			_prices.Add((new() { SecurityKey = symbol, Date = date, Price = price.Value }, field.Line));
 	}
 
 	private void ResolvePrices()
 	{
-		var symbols = new Dictionary<string, string>(StringComparer.Ordinal);
+		var symbols = new Dictionary<string, string?>(StringComparer.Ordinal);
 		foreach (var security in _document.Securities.Values)
 		{
-			if (security.Symbol is { } symbol)
-				symbols[symbol] = security.Key;
+			if (security.Symbol is { } symbol && !symbols.TryAdd(symbol, security.Key))
+				symbols[symbol] = null;
 		}
 
-		foreach (var price in _prices)
+		foreach (var (price, line) in _prices)
 		{
 			var symbol = price.SecurityKey;
 			if (!symbols.TryGetValue(symbol, out var key))
@@ -212,7 +218,10 @@ internal sealed partial class QifReader(QifOptions options)
 				_document.Securities.TryAdd(key, new() { Key = key, Name = key, Symbol = symbol });
 			}
 
-			_document.Prices.Add(price with { SecurityKey = key });
+			if (key == null)
+				Malformed(line, "More than one security uses this price symbol.");
+			else
+				_document.Prices.Add(price with { SecurityKey = key });
 		}
 	}
 
@@ -252,7 +261,9 @@ internal sealed partial class QifReader(QifOptions options)
 			return null;
 		}
 
-		var number = QifValues.Number(text, options.NumberFormat);
+		var number = field.Code == 'I'
+			? QifValues.Price(text, options.NumberFormat)
+			: QifValues.Number(text, options.NumberFormat);
 		if (number == null)
 			_document.Report(ReadDiagnosticCode.InvalidNumber, field.Line, "Invalid amount or quantity.");
 

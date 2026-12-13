@@ -5,6 +5,55 @@ namespace Common.Cents.Tests;
 public sealed class QifReaderTests
 {
 	[Fact]
+	public async Task ExplicitOrderKeepsIsoDatesAndFractionalTradePrices()
+	{
+		var result = await ReaderTest.Read("!Type:Invst\nD2024-01-31\nNBuy\nYFund\nI12 3/8\nQ2\nT24.75\n^",
+			new() { QifOptions = new() { DateOrder = QifDateOrder.MonthDayYear } });
+		Assert.Empty(result.Diagnostics);
+		var trade = Assert.IsType<InvestmentTrade>(Assert.Single(result.Transactions).Details);
+		Assert.Equal(12.375m, trade.UnitPrice);
+	}
+
+	[Fact]
+	public async Task InvalidAllocationAndDestinationDoNotBecomeValidCategories()
+	{
+		var result = await ReaderTest.Read("!Type:Bank\nD1/30/24\nT-20\nSFood\n$-5\n^\nD1/31/24\nT1\nL[Bad\n^");
+		Assert.Equal([4, 9], result.Diagnostics.Select(d => d.Line));
+		Assert.Equal("Food", Assert.Single(result.Categories).Name);
+		Assert.Equal(2, result.Transactions.Count);
+		Assert.Null(result.Transactions[1].Details.CategoryKey);
+	}
+
+	[Fact]
+	public async Task PriceRequiresAnUnambiguousSymbolAndValidFraction()
+	{
+		var result = await ReaderTest.Read("""
+			!Type:Prices
+			"F",12,"1/31/24"
+			"G",1/2/3,"1/31/24"
+			^
+			!Type:Security
+			NFirst
+			SF
+			^
+			NSecond
+			SF
+			^
+			""");
+		Assert.Empty(result.Prices);
+		Assert.Contains(result.Diagnostics, d => d is { Line: 2, Code: ReadDiagnosticCode.MalformedRecord });
+		Assert.Contains(result.Diagnostics, d => d is { Line: 3, Code: ReadDiagnosticCode.InvalidNumber });
+	}
+
+	[Fact]
+	public async Task MissingAccountNameClearsThePreviousAccount()
+	{
+		var result = await ReaderTest.Read("!Account\nNFirst\n^\nTBank\n^\n!Type:Bank\nD1/31/24\nT7\n^");
+		Assert.Null(Assert.Single(result.Transactions).AccountKey);
+		Assert.Equal(4, Assert.Single(result.Diagnostics).Line);
+	}
+
+	[Fact]
 	public async Task BankExportNeedsNoAccount()
 	{
 		var document = await ReaderTest.Fixture("bank.qif");
