@@ -3,6 +3,21 @@ namespace Common.Cents.Tests;
 public sealed class CsvReaderTests
 {
 	[Fact]
+	public async Task AnOpeningBalanceLabelAloneCannotHideTransactionsOrBadAmounts()
+	{
+		var result = await ReaderTest.Read("""
+			Date,Description,Amount,Balance,ID
+			2026-03-01,Opening Balance,5,10,
+			2026-03-02,Opening Balance,0,10,recorded
+			2026-03-03,Opening Balance,invalid,10,
+			""");
+		Assert.Equal([5m, 0m], result.Transactions.Select(t => Assert.IsType<CashMovement>(t.Details).Amount));
+		Assert.Equal("recorded", result.Transactions[1].SourceTransactionId);
+		Assert.All(result.Balances, b => Assert.Equal(BalanceKind.Ledger, b.Kind));
+		Assert.Equal(4, Assert.Single(result.Diagnostics).Line);
+	}
+
+	[Fact]
 	public async Task QuotedHeaderAndAccountlessBalancePreserveSourceDetails()
 	{
 		var result = await ReaderTest.Read("""

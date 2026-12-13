@@ -77,9 +77,10 @@ internal sealed class CsvReader(CsvOptions options)
 		Alias("Credit", "Deposit", "Deposits", "Money In", "Inflow");
 		Alias("Payee", "Name", "Merchant");
 		Alias("Memo", "Notes", "Details");
-		Alias("Account", "Account Number", "Account Name");
-		Alias("ID", "Transaction ID", "FITID", "Reference");
-		Alias("Number", "Check Number", "Check or Slip #");
+		Alias("Account", "Account Number", "Account Name", "IBAN");
+		Alias("Currency", "CCY");
+		Alias("ID", "Transaction ID", "FITID", "Reference", "Ref");
+		Alias("Number", "Check Number", "Check or Slip #", "Num");
 		Alias("Balance", "Running Balance");
 		if (_columns.ContainsKey("Date") && (_columns.ContainsKey("Amount")
 			|| (_columns.ContainsKey("Debit") && _columns.ContainsKey("Credit"))))
@@ -113,9 +114,15 @@ internal sealed class CsvReader(CsvOptions options)
 			return;
 		}
 
-		var amount = ReadAmount(Get("Amount"), Get("Debit"), Get("Credit"));
+		var signed = Get("Amount");
+		var debit = Get("Debit");
+		var credit = Get("Credit");
+		var amount = ReadAmount(signed, debit, credit);
+		var opening = Get("Balance") != null && Get("ID") == null
+			&& string.Equals(Get("Description"), "Opening Balance", StringComparison.OrdinalIgnoreCase)
+			&& (amount == 0 || (signed == null && debit == null && credit == null));
 
-		if (amount == null)
+		if (amount == null && !opening)
 		{
 			_document.Report(ReadDiagnosticCode.InvalidNumber, line, "Expected one valid amount, debit or credit.");
 			return;
@@ -131,6 +138,24 @@ internal sealed class CsvReader(CsvOptions options)
 				Kind = AccountKind.Unknown,
 				Currency = currency,
 			});
+
+		if (Get("Balance") is { } balance)
+		{
+			if (Money(balance) is { } value)
+				_document.Balances.Add(new()
+				{
+					AccountKey = account,
+					Date = date,
+					Amount = value,
+					Currency = currency,
+					Kind = opening ? BalanceKind.OpeningLedger : BalanceKind.Ledger,
+				});
+			else
+				_document.Report(ReadDiagnosticCode.InvalidNumber, line, "Invalid running balance.");
+		}
+
+		if (opening || amount == null)
+			return;
 
 		var category = Get("Category");
 		if (category != null)
@@ -152,21 +177,6 @@ internal sealed class CsvReader(CsvOptions options)
 			SourceTransactionId = Get("ID"),
 			Details = movement,
 		});
-
-		if (Get("Balance") is { } balance)
-		{
-			if (Money(balance) is { } value)
-				_document.Balances.Add(new()
-				{
-					AccountKey = account,
-					Date = date,
-					Amount = value,
-					Currency = currency,
-					Kind = BalanceKind.Ledger,
-				});
-			else
-				_document.Report(ReadDiagnosticCode.InvalidNumber, line, "Invalid running balance.");
-		}
 	}
 
 	private decimal? ReadAmount(string? signed, string? debit, string? credit)

@@ -169,4 +169,6 @@ public enum BalanceKind
 	AvailableCash,
 	/// <summary>The value of holdings in an investment account.</summary>
 	MarketValue,
+	/// <summary>Ledger balance at the start of the statement.</summary>
+	OpeningLedger,
 }
