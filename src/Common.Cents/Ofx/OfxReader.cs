@@ -53,14 +53,26 @@ internal sealed partial class OfxReader
 		}
 
 		// Register every account before resolving transfers. Statements may share an account or a FITID.
+		var failed = new HashSet<XElement>();
+		foreach (var status in root.Descendants("STATUS"))
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+			if (status.Text("CODE") is not { } code || code is "0")
+				continue;
+
+			_document.Report(ReadDiagnosticCode.StatementError, status.Line(), $"OFX status {code}.");
+			if (status.Text("SEVERITY") is not ("WARN" or "INFO") && status.Parent is { } response)
+				failed.Add(response.Name == "SONRS" ? root : response);
+		}
+
 		var statements = new List<(XElement Statement, SourceAccount Account)>();
 		foreach (var element in root.Descendants())
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 			switch (element.Name.LocalName)
 			{
-				case "STATUS" when element.Text("CODE") is { } code and not "0":
-					_document.Report(ReadDiagnosticCode.StatementError, element.Line(), $"OFX status {code}.");
+				case "SECINFO" or "STMTRS" or "CCSTMTRS" or "INVSTMTRS"
+					when failed.Count != 0 && element.AncestorsAndSelf().Any(failed.Contains):
 					break;
 				case "SECINFO":
 					ReadSecurity(element);
@@ -98,7 +110,16 @@ internal sealed partial class OfxReader
 
 		var currency = statement.Text("CURDEF");
 		if (_accounts.TryGetValue(identity, out var existing))
+		{
+			if (existing.Currency == null && currency != null)
+			{
+				existing = existing with { Currency = currency };
+				_accounts[identity] = existing;
+				_document.Accounts[existing.Key] = existing;
+			}
+
 			return existing with { Currency = currency ?? existing.Currency };
+		}
 
 		var key = string.Create(CultureInfo.InvariantCulture, $"account-{_accounts.Count + 1}");
 		var account = new SourceAccount
@@ -143,14 +164,36 @@ internal sealed partial class OfxReader
 		if (destination == null || Identity(destination) is not { } identity)
 			return linkId == null ? null : new() { LinkId = linkId };
 
-		_accounts.TryGetValue(identity, out var account);
 		return new()
 		{
-			AccountKey = account?.Key,
+			AccountKey = DestinationKey(identity),
 			AccountName = identity.Id,
 			LinkId = linkId,
 			InstitutionId = identity.Institution,
 		};
+	}
+
+	private string? DestinationKey(AccountId destination)
+	{
+		// Branch and account type can be omitted on a transfer. Never pick between multiple matches.
+		if (destination.Branch != null && destination.Type != null)
+			return _accounts.GetValueOrDefault(destination)?.Key;
+
+		string? key = null;
+		foreach (var (identity, account) in _accounts)
+		{
+			if (identity != destination with { Branch = destination.Branch ?? identity.Branch, Type = destination.Type ?? identity.Type })
+			{
+				continue;
+			}
+
+			if (key != null)
+				return null;
+
+			key = account.Key;
+		}
+
+		return key;
 	}
 
 	private void ReadStatement(XElement statement, SourceAccount account, CancellationToken cancellationToken)
@@ -218,9 +261,28 @@ internal sealed partial class OfxReader
 		});
 	}
 
+	private string? TransactionId(XElement entry)
+	{
+		var id = entry.Text("FITID");
+		if (id == null)
+			Malformed(entry.Element("FITID") ?? entry, "Missing transaction identifier.");
+
+		return id;
+	}
+
+	private bool IsCorrection(XElement entry)
+	{
+		if ((entry.Element("CORRECTFITID") ?? entry.Element("CORRECTACTION")) is not { } correction)
+			return false;
+
+		_document.Report(ReadDiagnosticCode.UnsupportedTransactionType, correction.Line(),
+			"OFX correction requires the original transaction. Skipped this instruction.");
+		return true;
+	}
+
 	private void ReadCash(XElement entry, SourceAccount account)
 	{
-		if (Date(entry, "DTPOSTED") is not { } date || Number(entry, "TRNAMT") is not { } amount)
+		if (IsCorrection(entry) || Date(entry, "DTPOSTED") is not { } date || Number(entry, "TRNAMT") is not { } amount)
 			return;
 
 		var link = entry.Text("TRNTYPE") is "XFER" ? entry.Text("SRVRTID") ?? entry.Text("REFNUM") : null;
@@ -231,13 +293,13 @@ internal sealed partial class OfxReader
 			Memo = entry.Text("MEMO"),
 			Number = entry.Text("CHECKNUM") ?? entry.Text("REFNUM"),
 			Currency = Currency(entry, account.Currency),
-			Transfer = Transfer(entry, link),
+			Transfer = Transfer(entry, entry.Text("RELFITID") ?? link),
 		};
 		_document.Transactions.Add(new()
 		{
 			AccountKey = account.Key,
 			Date = date,
-			SourceTransactionId = entry.Text("FITID"),
+			SourceTransactionId = TransactionId(entry),
 			Details = movement,
 		});
 	}

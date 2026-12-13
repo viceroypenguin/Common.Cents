@@ -21,7 +21,7 @@ internal static class OfxXml
 			if (start < 0)
 				throw new XmlException("Missing OFX body.", innerException: null, firstLine, 1);
 
-			firstLine += text.AsSpan(0, start).Count('\n');
+			firstLine += text[..start].ReplaceLineEndings("\n").AsSpan().Count('\n');
 			text = CloseSgmlFields(text, start, cancellationToken);
 		}
 

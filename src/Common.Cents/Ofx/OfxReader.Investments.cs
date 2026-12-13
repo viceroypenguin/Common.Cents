@@ -36,7 +36,7 @@ internal sealed partial class OfxReader
 			return;
 		}
 
-		if (Date(transaction, "DTTRADE") is not { } date || SecurityKey(body) is not { } key)
+		if (IsCorrection(transaction) || Date(transaction, "DTTRADE") is not { } date || SecurityKey(body) is not { } key)
 			return;
 
 		TransactionDetails? details = action switch
@@ -49,7 +49,8 @@ internal sealed partial class OfxReader
 		if (details == null)
 			return;
 
-		var link = entry.Text("RELFITID") ?? (action is "TRANSFER" ? transaction.Text("SRVRTID") : null);
+		var link = transaction.Text("RELFITID") ?? body.Text("RELFITID") ?? entry.Text("RELFITID")
+			?? (action is "TRANSFER" ? transaction.Text("SRVRTID") : null);
 		details = details with
 		{
 			Currency = Currency(body, account.Currency),
@@ -60,7 +61,7 @@ internal sealed partial class OfxReader
 		{
 			AccountKey = account.Key,
 			Date = date,
-			SourceTransactionId = transaction.Text("FITID"),
+			SourceTransactionId = TransactionId(transaction),
 			Details = details,
 		});
 	}

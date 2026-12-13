@@ -18,6 +18,25 @@ internal sealed class ExportStream(ReadOnlyMemory<byte> prefix, Stream source) :
 	public Encoding DetectEncoding()
 	{
 		var start = Encoding.ASCII.GetString(_prefix.Span).TrimStart();
+		if (start.StartsWith("<?xml", StringComparison.Ordinal) && start.IndexOf("?>", StringComparison.Ordinal) is > 0 and var end)
+		{
+			var declaration = start[..end];
+			var index = declaration.IndexOf("encoding", StringComparison.Ordinal);
+			if (index >= 0)
+			{
+				var value = declaration[(index + "encoding".Length)..].TrimStart(' ', '\t', '\r', '\n', '=');
+				if (value is ['\'' or '"', ..] && value.AsSpan(1).IndexOf(value[0]) is > 0 and var length)
+				{
+					return value.Substring(1, length).ToUpperInvariant() switch
+					{
+						"WINDOWS-1252" or "CP1252" => CodePagesEncodingProvider.Instance.GetEncoding(1252)!,
+						"ISO-8859-1" or "ISO8859-1" => Encoding.Latin1,
+						_ => Encoding.UTF8,
+					};
+				}
+			}
+		}
+
 		if (start.StartsWith("OFXHEADER:", StringComparison.OrdinalIgnoreCase))
 		{
 			using var header = new StringReader(start);

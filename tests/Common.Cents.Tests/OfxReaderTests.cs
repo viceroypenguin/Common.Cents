@@ -4,6 +4,75 @@ namespace Common.Cents.Tests;
 
 public sealed class OfxReaderTests
 {
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task IncompleteTransferReferenceRequiresOneMatchingAccount(bool ambiguous)
+	{
+		const string Savings = "<STMTRS><BANKACCTFROM><BANKID>X</BANKID><ACCTID>B</ACCTID><ACCTTYPE>SAVINGS</ACCTTYPE></BANKACCTFROM></STMTRS>";
+		var result = await ReaderTest.Read($"""
+			<OFX><STMTRS><BANKACCTFROM><BANKID>X</BANKID><ACCTID>A</ACCTID></BANKACCTFROM>
+			<BANKTRANLIST><STMTTRN><DTPOSTED>20250101</DTPOSTED><TRNAMT>-1</TRNAMT><FITID>i</FITID>
+			<BANKACCTTO><BANKID>X</BANKID><ACCTID>B</ACCTID></BANKACCTTO></STMTTRN></BANKTRANLIST></STMTRS>
+			<STMTRS><BANKACCTFROM><BANKID>X</BANKID><ACCTID>B</ACCTID><ACCTTYPE>CHECKING</ACCTTYPE></BANKACCTFROM></STMTRS>
+			{(ambiguous ? Savings : "")}</OFX>
+			""");
+		Assert.Empty(result.Diagnostics);
+		var transfer = Assert.Single(result.Transactions).Details.Transfer;
+		Assert.Equal("B", transfer?.AccountName);
+		Assert.Equal(ambiguous ? null : result.Accounts[1].Key, transfer?.AccountKey);
+	}
+
+	[Fact]
+	public async Task FailedResponseAndCorrectionAreNotOrdinaryDeposits()
+	{
+		var result = await ReaderTest.Read("""
+			<OFX><BANKMSGSRSV1>
+			<STMTTRNRS><STATUS><CODE>2000</CODE><SEVERITY>ERROR</SEVERITY></STATUS>
+			<STMTRS><BANKACCTFROM><ACCTID>failed</ACCTID></BANKACCTFROM>
+			<BANKTRANLIST><STMTTRN><DTPOSTED>20250101</DTPOSTED><TRNAMT>20</TRNAMT><FITID>A</FITID></STMTTRN></BANKTRANLIST>
+			</STMTRS></STMTTRNRS>
+			<STMTTRNRS><STMTRS><BANKACCTFROM><ACCTID>ok</ACCTID></BANKACCTFROM>
+			<BANKTRANLIST>
+			<STMTTRN><DTPOSTED>20250101</DTPOSTED><TRNAMT>20</TRNAMT><FITID>B</FITID><CORRECTFITID>A</CORRECTFITID><CORRECTACTION>DELETE</CORRECTACTION></STMTTRN>
+			<STMTTRN><DTPOSTED>20250101</DTPOSTED><TRNAMT>20</TRNAMT><FITID>C</FITID><RELFITID>other</RELFITID></STMTTRN>
+			</BANKTRANLIST></STMTRS></STMTTRNRS>
+			</BANKMSGSRSV1></OFX>
+			""");
+		Assert.Equal("ok", Assert.Single(result.Accounts).SourceId);
+		var transaction = Assert.Single(result.Transactions);
+		Assert.Equal("C", transaction.SourceTransactionId);
+		Assert.Equal("other", transaction.Details.Transfer?.LinkId);
+		Assert.Equal([(ReadDiagnosticCode.StatementError, 2), (ReadDiagnosticCode.UnsupportedTransactionType, 8)],
+			result.Diagnostics.Select(d => (d.Code, d.Line)));
+	}
+
+	[Fact]
+	public async Task DeclaredXmlEncodingIsUsedOnAForwardOnlyStream()
+	{
+		const string Text = """
+			<?xml version="1.0" encoding='iso-8859-1'?>
+			<OFX><STMTRS><BANKACCTFROM><ACCTID>1</ACCTID></BANKACCTFROM>
+			<BANKTRANLIST><STMTTRN><DTPOSTED>20240131</DTPOSTED><TRNAMT>3</TRNAMT><NAME>Café</NAME><FITID>t</FITID></STMTTRN></BANKTRANLIST>
+			</STMTRS></OFX>
+			""";
+		using var stream = new NonSeekableStream(Encoding.Latin1.GetBytes(Text));
+		var result = await FinancialFile.ReadAsync(stream, cancellationToken: TestContext.Current.CancellationToken);
+		Assert.Equal("Café", Assert.Single(result.Transactions).Details.Payee);
+		Assert.Empty(result.Diagnostics);
+	}
+
+	[Fact]
+	public async Task InvalidTimeSuffixAndMissingIdReportOriginalLinesOnCrInput()
+	{
+		var result = await ReaderTest.Read("OFXHEADER:100\rVERSION:102\r\r<OFX><STMTRS><BANKACCTFROM><ACCTID>A</BANKACCTFROM>\r"
+			+ "<BANKTRANLIST>\r<STMTTRN><DTPOSTED>20250101256000<TRNAMT>5</STMTTRN>\r"
+			+ "<STMTTRN><DTPOSTED>20250101123000.123[-5:EST]<TRNAMT>7</STMTTRN></BANKTRANLIST></STMTRS></OFX>");
+		Assert.Equal([(ReadDiagnosticCode.InvalidDate, 6), (ReadDiagnosticCode.MalformedRecord, 7)],
+			result.Diagnostics.Select(d => (d.Code, d.Line)));
+		Assert.Null(Assert.Single(result.Transactions).SourceTransactionId);
+	}
+
 	[Fact]
 	public async Task SgmlKeepsAccountScopedIdsAndBothTransferSides()
 	{

@@ -17,7 +17,7 @@ internal sealed partial class OfxReader
 		}
 
 		// Keep the institution's calendar date, regardless of its time zone or the importing machine.
-		if (text.Length >= 8 && (text.Length == 8 || char.IsAsciiDigit(text[8]) || text[8] == '[')
+		if (text.Length >= 8 && ValidTime(text.AsSpan(8))
 			&& DateOnly.TryParseExact(text.AsSpan(0, 8), "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
 		{
 			return date;
@@ -25,6 +25,32 @@ internal sealed partial class OfxReader
 
 		_document.Report(ReadDiagnosticCode.InvalidDate, entry.Element(name)!.Line(), $"Invalid date in {name}.");
 		return null;
+	}
+
+	private static bool ValidTime(ReadOnlySpan<char> suffix)
+	{
+		var zone = suffix.IndexOf('[');
+		if (zone >= 0)
+		{
+			if (suffix[^1] != ']' || suffix.Length - zone < 3)
+				return false;
+
+			var offset = suffix[(zone + 1)..^1];
+			var separator = offset.IndexOf(':');
+			if (separator >= 0)
+				offset = offset[..separator];
+
+			if (!decimal.TryParse(offset, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
+				CultureInfo.InvariantCulture, out var hours) || hours is < -14 or > 14)
+			{
+				return false;
+			}
+
+			suffix = suffix[..zone];
+		}
+
+		return suffix.IsEmpty || TimeOnly.TryParseExact(suffix, ["HH", "HHmm", "HHmmss", "HHmmss.FFFFFFF"],
+			CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 	}
 
 	private decimal? Number(XElement entry, string name, bool required = true)

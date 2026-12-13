@@ -46,6 +46,8 @@ The reader follows account and section changes in Quicken-style and Microsoft Mo
 
 Common.Cents accepts OFX 1.x SGML with an `OFXHEADER` and OFX 2.x XML. It reads bank, credit card and investment statements. The reader keeps the calendar date at the source, uses the statement or transaction currency when supplied, and preserves each account's `FITID` values. It reads ledger and available balances, investment cash, security information, and dated prices.
 
+A failed OFX response does not contribute transactions. The reader skips correction instructions with `UnsupportedTransactionType` because they refer to earlier imports. Transactions missing a `FITID` retain a null source ID and a diagnostic.
+
 Investment statements can contain cash transactions, buys, sells, income, reinvestments, returns of capital, transfers of shares, and splits. A split preserves the reported numerator, denominator, old and new units, and fractional cash when supplied. Other actions produce `UnsupportedInvestmentAction`.
 
 The decoder buffers the OFX document, prohibits XML DTDs, and handles omitted SGML value end tags. It recognizes UTF-8, Windows-1252 and Latin-1 headers. A structurally invalid document can prevent recovery. Invalid values in an otherwise readable statement produce diagnostics without discarding other valid transactions.
