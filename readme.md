@@ -49,4 +49,4 @@ The library lives in `src/Common.Cents` and the xUnit tests live in `tests/Commo
 
 ## License
 
-[MIT](license.txt)
+[MIT](license.txt) covers the library. The [third-party test examples](tests/Common.Cents.Tests/Examples/README.md) retain their upstream licenses and are excluded from the package.

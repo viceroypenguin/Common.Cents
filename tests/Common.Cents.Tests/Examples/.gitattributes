@@ -1,0 +1,4 @@
+# Preserve upstream bytes, including CRLF, legacy encodings and field padding.
+* -text -whitespace
+README.md text whitespace
+.gitattributes text whitespace
