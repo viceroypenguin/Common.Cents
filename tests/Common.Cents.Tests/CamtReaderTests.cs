@@ -3,6 +3,50 @@ namespace Common.Cents.Tests;
 public sealed class CamtReaderTests
 {
 	[Fact]
+	public async Task BothSidesKeepTheirIbanLinksAndSkipPlaceholderIds()
+	{
+		var result = await ReaderTest.Read("""
+			<Document><BkToCstmrStmt>
+			<Stmt><Acct><Id><IBAN>A</IBAN></Id></Acct>
+			<Ntry><NtryRef>first</NtryRef><Amt>30</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2025-01-14</Dt></BookgDt>
+			<AcctSvcrRef>NOTPROVIDED</AcctSvcrRef><NtryDtls><TxDtls><Refs><EndToEndId>pair</EndToEndId></Refs>
+			<RltdPties><CdtrAcct><Id><IBAN>B</IBAN></Id></CdtrAcct></RltdPties></TxDtls></NtryDtls></Ntry></Stmt>
+			<Stmt><Acct><Id><IBAN>B</IBAN></Id></Acct>
+			<Ntry><Amt>30</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2025-01-14</Dt></BookgDt>
+			<NtryDtls><TxDtls><Refs><EndToEndId>pair</EndToEndId><TxId>NOTPROVIDED</TxId></Refs>
+			<RltdPties><DbtrAcct><Id><IBAN>A</IBAN></Id></DbtrAcct></RltdPties></TxDtls></NtryDtls></Ntry></Stmt>
+			</BkToCstmrStmt></Document>
+			""");
+		Assert.Empty(result.Diagnostics);
+		Assert.Equal(2, result.Transactions.Count);
+		Assert.Equal("first", result.Transactions[0].SourceTransactionId);
+		Assert.Null(result.Transactions[1].SourceTransactionId);
+		Assert.All(result.Transactions, (t, i) =>
+		{
+			Assert.Equal(result.Accounts[i].Key, t.AccountKey);
+			Assert.Equal(result.Accounts[1 - i].Key, t.Details.Transfer?.AccountKey);
+			Assert.Equal("pair", t.Details.Transfer?.LinkId);
+		});
+	}
+
+	[Fact]
+	public async Task InvalidTimesAndInformationalEntriesAreNotPosted()
+	{
+		var result = await ReaderTest.Read("""
+			<BkToCstmrStmt><Stmt><Acct><Id><IBAN>A</IBAN></Id></Acct>
+			<Ntry><Amt>90</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>INFO</Cd></Sts><BookgDt><Dt>2025-01-01</Dt></BookgDt></Ntry>
+			<Ntry><Amt>10</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><DtTm>2025-01-01T25:00:00</DtTm></BookgDt></Ntry>
+			<Ntry><Amt>10</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts>FUTR</Sts><ValDt><DtTm>2025-01-01T00:00:00+05:00</DtTm></ValDt></Ntry>
+			</Stmt></BkToCstmrStmt>
+			""");
+		Assert.Equal([(ReadDiagnosticCode.UnsupportedTransactionType, 2), (ReadDiagnosticCode.InvalidDate, 3)],
+			result.Diagnostics.Select(d => (d.Code, d.Line)));
+		var transaction = Assert.Single(result.Transactions);
+		Assert.Equal(new DateOnly(2025, 1, 1), transaction.Date);
+		Assert.Equal(ClearingStatus.Pending, transaction.Details.ClearingStatus);
+	}
+
+	[Fact]
 	public async Task BookedEntriesPreserveReferencesAndDoNotDoubleCountBatches()
 	{
 		var result = await ReaderTest.Fixture("statement.camt053.xml");

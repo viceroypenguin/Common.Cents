@@ -69,6 +69,8 @@ The first nonblank line must be a header. The reader recognizes comma, semicolon
 
 The XML reader accepts bank-to-customer account reports (`camt.052`), statements (`camt.053`) and debit/credit notifications (`camt.054`). It uses the booking date when present, otherwise the value date. Credit and debit indicators determine signs. A reversal keeps its reported direction. Check `IsReversal` and `ClearingStatus.Pending` before posting.
 
+The reader skips informational entries with a diagnostic and marks future entries as pending. An explicit counterparty IBAN links to a local account only when the match is unique. Each reported side remains separate.
+
 One bank entry becomes one cash movement. When a batch includes several transaction details, the reader emits allocations only if their currencies and amounts reconcile with the entry. Otherwise the entry stays intact with a diagnostic. The reader recognizes opening, closing, interim and available balances.
 
 ## Building from source
