@@ -60,8 +60,8 @@ OFX-based `.qfx` and `.qbo` files use the same reader. Both paths and streams re
 
 The first nonblank line must be a header. The reader recognizes comma, semicolon and tab delimiters, quoted fields, embedded newlines, escaped quotes and parentheses for negative amounts.
 
-- Supply `Date` (or a posting, booking or transaction date), plus a signed `Amount` or separate `Debit` and `Credit` columns. Withdrawals, deposits, outflows and inflows are recognized as equivalents. A row with both nonzero debits and credits is ambiguous and produces a diagnostic.
-- Optional columns include `Account`, `Transaction ID`, `Payee` or `Description`, `Memo`, `Number`, `Category`, `Currency` and `Balance`. A running balance needs an account.
+- Supply `Date` (or a posting, booking or transaction date), plus a signed `Amount` or separate `Debit` and `Credit` columns. Withdrawals, deposits, outflows and inflows are recognized as equivalents. Debits may be signed or unsigned. Negative credits, simultaneous nonzero debits and credits, and amounts that conflict with the debit or credit produce diagnostics.
+- Optional columns include `Account`, `Transaction ID`, `Payee` or `Description`, `Memo`, `Number`, `Category`, `Currency` and `Balance`. Running balances without an account have a null account key.
 - Set `CsvOptions.DateOrder` and `CsvOptions.NumberFormat` for CSV field conventions. Use `Encoding` for text encoding. By default, use ISO dates such as `2025-03-04` to avoid ambiguity. Values must be numeric, without currency symbols.
 
 ## Building from source

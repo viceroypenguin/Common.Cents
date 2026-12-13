@@ -12,7 +12,16 @@ internal sealed class CsvReader(CsvOptions options)
 		if (!header.Contains("date", StringComparison.OrdinalIgnoreCase))
 			return null;
 
-		return header.IndexOfAny([',', ';', '\t']) is >= 0 and var index ? header[index].ToString() : null;
+		var quoted = false;
+		foreach (var ch in header)
+		{
+			if (ch == '"')
+				quoted = !quoted;
+			else if (!quoted && ch is ',' or ';' or '\t')
+				return ch.ToString();
+		}
+
+		return null;
 	}
 
 	public FinancialDocument Read(string text, string delimiter, int firstLine, CancellationToken cancellationToken)
@@ -66,7 +75,7 @@ internal sealed class CsvReader(CsvOptions options)
 		Alias("Amount", "Transaction Amount");
 		Alias("Debit", "Withdrawal", "Withdrawals", "Money Out", "Outflow");
 		Alias("Credit", "Deposit", "Deposits", "Money In", "Inflow");
-		Alias("Payee", "Name", "Merchant", "Description");
+		Alias("Payee", "Name", "Merchant");
 		Alias("Memo", "Notes", "Details");
 		Alias("Account", "Account Number", "Account Name");
 		Alias("ID", "Transaction ID", "FITID", "Reference");
@@ -104,16 +113,7 @@ internal sealed class CsvReader(CsvOptions options)
 			return;
 		}
 
-		decimal? amount = null;
-		if (_columns.ContainsKey("Amount"))
-			amount = Money(Get("Amount"));
-		else
-		{
-			var debit = Money(Get("Debit") ?? "0");
-			var credit = Money(Get("Credit") ?? "0");
-			if (debit != null && credit != null && (debit == 0 || credit == 0) && (Get("Debit") != null || Get("Credit") != null))
-				amount = Math.Abs(credit.Value) - Math.Abs(debit.Value);
-		}
+		var amount = ReadAmount(Get("Amount"), Get("Debit"), Get("Credit"));
 
 		if (amount == null)
 		{
@@ -141,8 +141,8 @@ internal sealed class CsvReader(CsvOptions options)
 			Amount = amount.Value,
 			Currency = currency,
 			CategoryKey = category,
-			Payee = Get("Payee"),
-			Memo = Get("Memo"),
+			Payee = Get("Payee") ?? Get("Description"),
+			Memo = Get("Memo") ?? (Get("Payee") != null ? Get("Description") : null),
 			Number = Get("Number"),
 		};
 		_document.Transactions.Add(new()
@@ -153,7 +153,7 @@ internal sealed class CsvReader(CsvOptions options)
 			Details = movement,
 		});
 
-		if (account != null && Get("Balance") is { } balance)
+		if (Get("Balance") is { } balance)
 		{
 			if (Money(balance) is { } value)
 				_document.Balances.Add(new()
@@ -169,6 +169,23 @@ internal sealed class CsvReader(CsvOptions options)
 		}
 	}
 
+	private decimal? ReadAmount(string? signed, string? debit, string? credit)
+	{
+		var amount = Money(signed);
+		if (debit == null && credit == null)
+			return amount;
+
+		// Debit columns can be signed or unsigned. Never turn a negative credit into a deposit.
+		if (Money(debit ?? "0") is not { } outgoing || Money(credit ?? "0") is not { } incoming
+			|| incoming < 0 || (outgoing != 0 && incoming != 0))
+		{
+			return null;
+		}
+
+		var net = incoming - Math.Abs(outgoing);
+		return signed == null || amount == net ? net : null;
+	}
+
 	private decimal? Money(string? value)
 	{
 		if (value == null)
@@ -176,7 +193,7 @@ internal sealed class CsvReader(CsvOptions options)
 
 		var decimalComma = options.NumberFormat == CsvNumberFormat.DecimalComma;
 		if (value is ['(', .., ')'])
-			return -ExportValues.Number(value[1..^1], decimalComma);
+			return value[1] is '-' or '+' ? null : -ExportValues.Number(value[1..^1], decimalComma);
 
 		return ExportValues.Number(value, decimalComma);
 	}

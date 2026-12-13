@@ -3,6 +3,45 @@ namespace Common.Cents.Tests;
 public sealed class CsvReaderTests
 {
 	[Fact]
+	public async Task QuotedHeaderAndAccountlessBalancePreserveSourceDetails()
+	{
+		var result = await ReaderTest.Read("""
+			"Code, type";Date;Payee;Description;Amount;Running Balance;Currency
+			X;2024-03-01;Cafe;Lunch;-12.50;150.25;EUR
+			Y;2024-03-02;;Deposit;10;bad;EUR
+			""");
+		Assert.Equal(3, Assert.Single(result.Diagnostics).Line);
+		Assert.Empty(result.Accounts);
+		var expected = new BalanceSnapshot
+		{
+			Date = new(2024, 3, 1),
+			Amount = 150.25m,
+			Currency = "EUR",
+			Kind = BalanceKind.Ledger,
+		};
+		Assert.Equal(expected, Assert.Single(result.Balances));
+		Assert.Equal("Cafe", result.Transactions[0].Details.Payee);
+		Assert.Equal("Lunch", result.Transactions[0].Details.Memo);
+		Assert.Equal("Deposit", result.Transactions[1].Details.Payee);
+	}
+
+	[Fact]
+	public async Task ContradictoryAmountsAndDoubleNegativesAreNotDeposits()
+	{
+		var result = await ReaderTest.Read("""
+			Date,Amount,Debit,Credit
+			2025-03-01,5,5,
+			2025-03-02,,,-5
+			2025-03-03,(-5),,
+			2025-03-04,-5,-5,
+			2025-03-05,,,5
+			""");
+		Assert.Equal([2, 3, 4], result.Diagnostics.Select(d => d.Line));
+		Assert.All(result.Diagnostics, d => Assert.Equal(ReadDiagnosticCode.InvalidNumber, d.Code));
+		Assert.Equal([-5m, 5m], result.Transactions.Select(t => Assert.IsType<CashMovement>(t.Details).Amount));
+	}
+
+	[Fact]
 	public async Task ReadsQuotedFieldsWithEmbeddedCommasQuotesAndNewlines()
 	{
 		var result = await ReaderTest.Fixture("statement.csv");
