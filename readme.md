@@ -85,7 +85,7 @@ The BAI2 reader accepts line-oriented version 2 update groups. It follows accoun
 
 The reader applies the currency’s minor unit and derives the sign from the detail type code. It uses the account currency, then the group currency, then the BAI default of USD. Unsupported or bank-specific detail codes produce a diagnostic. The bank and customer references map to `SourceTransactionId` and `Number`.
 
-Control totals use the original unscaled amounts. Check `IsPartial` before import. A `ControlTotalMismatch` diagnostic identifies the account, group or file trailer whose expected amount or record count differs.
+Control totals use the original unscaled amounts. Check `IsPartial` before import. A blank account trailer total is accepted for a zero balance of source amounts. Group and file trailer amounts are required. A `ControlTotalMismatch` diagnostic identifies the account, group or file trailer whose expected amount or record count differs.
 
 ## Building from source
 

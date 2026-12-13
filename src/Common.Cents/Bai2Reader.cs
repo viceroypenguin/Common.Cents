@@ -21,14 +21,15 @@ internal sealed class Bai2Reader
 
 	public async Task<FinancialDocument> ReadAsync(StreamReader reader, string header, int line, CancellationToken cancellationToken)
 	{
-		if (header.TrimEnd('/', ' ').Split(',')[^1] is not "2")
+		var file = header.TrimEnd('/', ' ').Split(',', StringSplitOptions.TrimEntries);
+		if (file.Length != 9 || file[8] is not "2")
 		{
 			_document.Report(ReadDiagnosticCode.UnsupportedFormat, line, "Expected BAI version 2.");
 			return _document.Build();
 		}
 
 		var ordinal = 1;
-		var continuations = new List<string>();
+		var continuations = new List<(string Text, int Line)>();
 		string? record = null;
 		var start = line;
 		while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } raw)
@@ -44,7 +45,7 @@ internal sealed class Bai2Reader
 
 			if (text.StartsWith("88,", StringComparison.Ordinal) && record != null)
 			{
-				continuations.Add(text[3..]);
+				continuations.Add((text[3..], line));
 				continue;
 			}
 
@@ -69,7 +70,7 @@ internal sealed class Bai2Reader
 		return _document.Build();
 	}
 
-	private void Process(string record, List<string> continuations, int line, int ordinal)
+	private void Process(string record, List<(string Text, int Line)> continuations, int line, int ordinal)
 	{
 		var fields = record.Split(',', StringSplitOptions.TrimEntries);
 		if (_finished)
@@ -77,6 +78,9 @@ internal sealed class Bai2Reader
 			Malformed(line, "Unexpected data after file trailer.");
 			return;
 		}
+
+		if (continuations.Count != 0 && fields[0] is not ("03" or "16"))
+			Malformed(continuations[0].Line, "Unexpected continuation record.");
 
 		switch (fields[0])
 		{
@@ -152,7 +156,7 @@ internal sealed class Bai2Reader
 		}
 	}
 
-	private void ReadAccount(string[] fields, List<string> continuations, int line)
+	private void ReadAccount(string[] fields, List<(string Text, int Line)> continuations, int line)
 	{
 		if (Field(fields, 1) is not { } id)
 		{
@@ -160,10 +164,12 @@ internal sealed class Bai2Reader
 			return;
 		}
 
-		var currency = Field(fields, 2) ?? _currency;
-		_scale = Scale(currency);
-		if (_date != null && _groupStart != 0)
+		var currency = (Field(fields, 2) ?? _currency).ToUpperInvariant();
+		if (currency.Length != 3 || !currency.All(char.IsAsciiLetterUpper))
+			Malformed(line, "Expected a three-letter account currency.");
+		else if (_date != null && _groupStart != 0)
 		{
+			_scale = Scale(currency);
 			_account = new()
 			{
 				Key = $"{_institution}:{id}:{currency}",
@@ -178,8 +184,13 @@ internal sealed class Bai2Reader
 
 		// Account status and summary records repeat type, amount, item count and funds type.
 		var values = new List<string>(fields);
-		foreach (var part in continuations)
-			values.AddRange(part.Split(',', StringSplitOptions.TrimEntries));
+		var lines = new List<int>(Enumerable.Repeat(line, fields.Length));
+		foreach (var (part, position) in continuations)
+		{
+			var extra = part.Split(',', StringSplitOptions.TrimEntries);
+			values.AddRange(extra);
+			lines.AddRange(Enumerable.Repeat(position, extra.Length));
+		}
 
 		for (var i = 3; i < values.Count;)
 		{
@@ -189,16 +200,22 @@ internal sealed class Bai2Reader
 				continue;
 			}
 
+			if (values[i].Length != 3 || !values[i].All(char.IsAsciiDigit))
+			{
+				Malformed(lines[i], "Invalid account status or summary code.");
+				break;
+			}
+
+			var kind = values[i] switch
+			{
+				"010" => BalanceKind.OpeningLedger,
+				"015" or "030" => BalanceKind.Ledger,
+				"040" or "045" or "060" => BalanceKind.Available,
+				_ => (BalanceKind?)null,
+			};
 			if (Integer(Field(values, i + 1)) is { } raw)
 			{
 				_accountTotal += raw;
-				var kind = values[i] switch
-				{
-					"010" => BalanceKind.OpeningLedger,
-					"015" or "030" => BalanceKind.Ledger,
-					"040" or "045" or "060" => BalanceKind.Available,
-					_ => (BalanceKind?)null,
-				};
 				if (_account != null && kind != null)
 					_document.Balances.Add(new()
 					{
@@ -209,12 +226,12 @@ internal sealed class Bai2Reader
 						Kind = kind.Value,
 					});
 			}
-			else if (Field(values, i + 1) != null)
-				_document.Report(ReadDiagnosticCode.InvalidNumber, line, "Invalid account amount.");
+			else if (Field(values, i + 1) != null || kind != null)
+				_document.Report(ReadDiagnosticCode.InvalidNumber, lines[Math.Min(i + 1, lines.Count - 1)], "Invalid account amount.");
 
 			if (AfterFunds(values, i + 3) is not { } next)
 			{
-				Malformed(line, "Invalid account funds field.");
+				Malformed(lines[Math.Min(i + 3, lines.Count - 1)], "Invalid account funds field.");
 				break;
 			}
 
@@ -222,7 +239,7 @@ internal sealed class Bai2Reader
 		}
 	}
 
-	private void ReadDetail(string[] fields, List<string> continuations, int line)
+	private void ReadDetail(string[] fields, List<(string Text, int Line)> continuations, int line)
 	{
 		if (Integer(Field(fields, 2)) is not { } raw || raw < 0)
 		{
@@ -239,6 +256,17 @@ internal sealed class Bai2Reader
 		{
 			_document.Report(ReadDiagnosticCode.UnsupportedTransactionType, line, $"Unsupported BAI2 detail code {Field(fields, 1)}.");
 			return;
+		}
+
+		// An 88 may finish the structured fields of a detail before free-form text begins.
+		var used = 0;
+		if (continuations.Count != 0 && fields.Length < RequiredFields(fields))
+		{
+			var extended = new List<string>(fields);
+			while (used < continuations.Count && extended.Count < RequiredFields(extended))
+				extended.AddRange(continuations[used++].Text.Split(',', StringSplitOptions.TrimEntries));
+
+			fields = [.. extended];
 		}
 
 		if (AfterFunds(fields, 3) is not { } index || index > fields.Length)
@@ -260,8 +288,8 @@ internal sealed class Bai2Reader
 		}
 
 		var memo = string.Join(',', fields.Skip(index + 2));
-		if (continuations.Count != 0)
-			memo = string.Join("\n", continuations.Prepend(memo).Where(s => s.Length != 0));
+		if (continuations.Count > used)
+			memo = string.Join("\n", continuations.Skip(used).Select(c => c.Text).Prepend(memo).Where(s => s.Length != 0));
 
 		var movement = new CashMovement
 		{
@@ -281,7 +309,8 @@ internal sealed class Bai2Reader
 
 	private void CheckTrailer(string[] fields, int line, decimal total, int count, int? children = null)
 	{
-		var reported = Integer(Field(fields, 1) ?? "0");
+		// A blank zero account total occurs in bank exports. Group and file totals are required.
+		var reported = Integer(Field(fields, 1) ?? (children == null ? "0" : null));
 		if (reported != total || Integer(Field(fields, children == null ? 2 : 3)) != count
 			|| (children != null && Integer(Field(fields, 2)) != children))
 		{
@@ -297,12 +326,22 @@ internal sealed class Bai2Reader
 	private static decimal? Integer(string? value) =>
 		long.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : null;
 
+	private static decimal RequiredFields(IReadOnlyList<string> fields) => Field(fields, 3) switch
+	{
+		"V" => 8,
+		"S" => 9,
+		"D" when Integer(Field(fields, 4)) is > 0 and var count => 7 + (2 * count),
+		_ => 6,
+	};
+
 	private static int? AfterFunds(IReadOnlyList<string> fields, int index) => Field(fields, index) switch
 	{
 		null or "0" or "1" or "2" or "Z" => index + 1,
-		"V" => index + 3,
-		"S" => index + 4,
-		"D" when Integer(Field(fields, index + 1)) is >= 0 and var count && count <= (fields.Count - index - 2) / 2 =>
+		"V" when index + 3 <= fields.Count => index + 3,
+		"S" when Integer(Field(fields, index + 1)) != null && Integer(Field(fields, index + 2)) != null
+			&& Integer(Field(fields, index + 3)) != null => index + 4,
+		"D" when Integer(Field(fields, index + 1)) is > 0 and var count && count <= (fields.Count - index - 2) / 2
+			&& Enumerable.Range(index + 2, 2 * (int)count).All(i => Integer(Field(fields, i)) != null) =>
 			index + 2 + (2 * (int)count),
 		_ => null,
 	};

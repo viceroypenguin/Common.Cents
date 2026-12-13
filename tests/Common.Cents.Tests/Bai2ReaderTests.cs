@@ -3,6 +3,69 @@ namespace Common.Cents.Tests;
 public sealed class Bai2ReaderTests
 {
 	[Fact]
+	public async Task ContinuationsMayCompleteTheFundsAndReferenceFields()
+	{
+		var result = await ReaderTest.Read("""
+			01,BANK,CLIENT,240229,1200,1,,,2/
+			02,CLIENT,BANK,1,240229,1200,jpy,2/
+			03,A,,/
+			16,195,125,V,240228/
+			88,1200,BANKREF,CUSTREF,First/
+			88,Second/
+			49,125,5/
+			98,125,1,7/
+			99,125,1,9/
+			""");
+		Assert.Empty(result.Diagnostics);
+		var transaction = Assert.Single(result.Transactions);
+		Assert.Equal("BANKREF", transaction.SourceTransactionId);
+		Assert.Equal("CUSTREF", transaction.Details.Number);
+		Assert.Equal("JPY", transaction.Details.Currency);
+		Assert.Equal(125m, Assert.IsType<CashMovement>(transaction.Details).Amount);
+		Assert.Equal("First\nSecond", transaction.Details.Memo);
+		Assert.Equal(new DateOnly(2024, 2, 28), transaction.Date);
+	}
+
+	[Fact]
+	public async Task MissingTrailerAmountsAndOrphanContinuationsCannotPassAsZero()
+	{
+		var result = await ReaderTest.Read("""
+			01,BANK,CLIENT,240229,1200,1,,,2/
+			02,CLIENT,BANK,1,240229,1200,USD,2/
+			03,A,,/
+			49,,2/
+			98,,1,4/
+			99,,1,6/
+			88,unexpected/
+			""");
+
+		Assert.Equal([5, 6], result.Diagnostics.Where(d => d.Code == ReadDiagnosticCode.ControlTotalMismatch).Select(d => d.Line));
+		Assert.Contains(result.Diagnostics, d => d is { Line: 7, Code: ReadDiagnosticCode.MalformedRecord });
+	}
+
+	[Fact]
+	public async Task InvalidFundsAndCurrencyCannotShiftOrRescaleValidPayments()
+	{
+		var result = await ReaderTest.Read("""
+			01,BANK,CLIENT,240229,1200,1,,,2/
+			02,CLIENT,BANK,1,240229,1200,USD,2/
+			03,A,123,/
+			16,195,50,0,WRONG,,/
+			49,50,3/
+			03,B,,/
+			88,015,bad,,,/
+			16,195,20,S,20,broken,0,INVALID,,/
+			16,195,30,D,1,X,30,INVALID,,/
+			16,195,40,0,GOOD,,/
+			49,90,6/
+			98,140,2,11/
+			99,140,1,13/
+			""");
+		Assert.Equal([3, 7, 8, 9], result.Diagnostics.Select(d => d.Line));
+		Assert.Equal("GOOD", Assert.Single(result.Transactions).SourceTransactionId);
+	}
+
+	[Fact]
 	public async Task AppliesCurrencyScaleAndSignOnlyAfterCheckingSourceAmounts()
 	{
 		var result = await ReaderTest.Fixture("statement.bai2");
