@@ -75,7 +75,7 @@ One bank entry becomes one cash movement. When a batch includes several transact
 
 ## SWIFT MT940 and MT942
 
-The reader recognizes tagged MT940 statements and MT942 intraday reports, including FIN envelopes. It uses the value date in field 61 and the currency from the balance or floor limit. It keeps the account owner reference in `Number`, the bank reference in `SourceTransactionId`, and continuation lines and field 86 in `Memo`. A reversed credit is negative and a reversed debit is positive. Dates use the 1950–2049 window.
+The reader recognizes tagged MT940 statements and MT942 intraday reports, including FIN envelopes. It uses the value date in field 61 and the currency from the balance, floor limit or intraday summary. Other FIN message types produce an `UnsupportedFormat` diagnostic. It keeps the account owner reference in `Number`, the bank reference in `SourceTransactionId`, and continuation lines and field 86 in `Memo`. A reversed credit is negative and a reversed debit is positive. Dates use the 1950–2049 window.
 
 Opening, closing and available balances are reported independently of transaction amounts. The reader leaves bank-specific structured narrative codes intact.
 

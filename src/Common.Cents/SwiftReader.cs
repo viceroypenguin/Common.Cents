@@ -9,12 +9,44 @@ internal static partial class SwiftReader
 		line.StartsWith(":20:", StringComparison.Ordinal) || line.StartsWith(":25:", StringComparison.Ordinal)
 		|| line.StartsWith("{1:", StringComparison.Ordinal) || line.StartsWith("{4:", StringComparison.Ordinal);
 
+	private static FinancialFormat Detect(string text, CancellationToken cancellationToken)
+	{
+		var interim = false;
+		foreach (var raw in text.AsSpan().EnumerateLines())
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+			var field = raw.TrimStart();
+			if (field is ['{', ..] && field.IndexOf("{2:", StringComparison.Ordinal) is >= 0 and var block)
+			{
+				return field[(block + 3)..] switch
+				{
+					['I' or 'O', '9', '4', '0', ..] => FinancialFormat.Mt940,
+					['I' or 'O', '9', '4', '2', ..] => FinancialFormat.Mt942,
+					_ => FinancialFormat.Unknown,
+				};
+			}
+
+			if (field.StartsWith(":34F:", StringComparison.Ordinal) || field.StartsWith(":90C:", StringComparison.Ordinal)
+				|| field.StartsWith(":90D:", StringComparison.Ordinal))
+			{
+				interim = true;
+			}
+		}
+
+		return interim ? FinancialFormat.Mt942 : FinancialFormat.Mt940;
+	}
+
 	public static FinancialDocument Read(string text, int firstLine, CancellationToken cancellationToken)
 	{
-		var interim = text.Contains("{2:I942", StringComparison.Ordinal) || text.Contains("{2:O942", StringComparison.Ordinal)
-			|| text.Contains(":34F:", StringComparison.Ordinal) || text.Contains(":90C:", StringComparison.Ordinal)
-			|| text.Contains(":90D:", StringComparison.Ordinal);
-		var document = new DocumentBuilder(interim ? FinancialFormat.Mt942 : FinancialFormat.Mt940);
+		var format = Detect(text, cancellationToken);
+		var document = new DocumentBuilder(format);
+		if (format == FinancialFormat.Unknown)
+		{
+			document.Report(ReadDiagnosticCode.UnsupportedFormat, firstLine, "Expected an MT940 or MT942 envelope.");
+			return document.Build();
+		}
+
+		var accountStart = 0;
 		string? key = null;
 		string? currency = null;
 		FinancialTransaction? transaction = null;
@@ -27,7 +59,7 @@ internal static partial class SwiftReader
 			line++;
 			var content = raw.Trim();
 			var envelope = content.IndexOf("{4:", StringComparison.Ordinal);
-			if (envelope >= 0)
+			if (envelope >= 0 && content[0] == '{')
 				content = content[(envelope + 3)..];
 
 			if (content.Length == 0)
@@ -36,7 +68,13 @@ internal static partial class SwiftReader
 			var separator = content.AsSpan(1).IndexOf(':') + 1;
 			if (content[0] != ':' || separator is < 3 or > 4)
 			{
-				if (transaction != null && content[0] is not ('{' or '-'))
+				if (content is "-" || content.StartsWith("-}", StringComparison.Ordinal))
+				{
+					Flush();
+					key = null;
+					currency = null;
+				}
+				else if (transaction != null && content[0] != '{')
 					memo.AppendLine(content);
 
 				continue;
@@ -60,6 +98,7 @@ internal static partial class SwiftReader
 					currency = null;
 					break;
 				case "25":
+					accountStart = document.Transactions.Count;
 					key = value.Length == 0 ? null : value;
 					currency = null;
 					if (key == null)
@@ -74,8 +113,13 @@ internal static partial class SwiftReader
 						});
 
 					break;
-				case "34F" when value.Length >= 3:
-					currency = value[..3];
+				case "34F" or "90D" or "90C":
+					var offset = tag is "34F" ? 0 : value.AsSpan().IndexOfAnyExceptInRange('0', '9');
+					if (offset < 0 || value.Length < offset + 3 || !ValidCurrency(value.AsSpan(offset, 3)))
+						document.Report(ReadDiagnosticCode.MalformedRecord, line, "Invalid SWIFT currency.");
+					else
+						currency ??= value.Substring(offset, 3);
+
 					break;
 				case "60F" or "60M" or "62F" or "62M" or "64" or "65":
 					if (ReadBalance(document, key, tag, value, line) is { } unit)
@@ -93,8 +137,19 @@ internal static partial class SwiftReader
 					break;
 			}
 
-			if (key != null && currency != null && document.Accounts[key].Currency == null)
-				document.Accounts[key] = document.Accounts[key] with { Currency = currency };
+			if (key != null && currency != null)
+			{
+				if (document.Accounts[key].Currency == null)
+					document.Accounts[key] = document.Accounts[key] with { Currency = currency };
+
+				// A closing balance or an intraday summary may be the first field with a currency.
+				for (; accountStart < document.Transactions.Count; accountStart++)
+				{
+					var item = document.Transactions[accountStart];
+					if (item.Details.Currency == null)
+						document.Transactions[accountStart] = item with { Details = item.Details with { Currency = currency } };
+				}
+			}
 		}
 
 		Flush();
@@ -115,10 +170,13 @@ internal static partial class SwiftReader
 		}
 	}
 
+	private static bool ValidCurrency(ReadOnlySpan<char> value) => !value.ContainsAnyExceptInRange('A', 'Z');
+
 	private static string? ReadBalance(DocumentBuilder document, string? key, string tag, string value, int line)
 	{
 		if (key == null || value.Length < 11 || value[0] is not ('C' or 'D')
 			|| ExportValues.CompactDate(value[1..7]) is not { } date
+			|| !ValidCurrency(value.AsSpan(7, 3)) || value.AsSpan(10).Contains('.')
 			|| ExportValues.Number(value[10..], decimalComma: true) is not { } amount || amount < 0)
 		{
 			document.Report(ReadDiagnosticCode.MalformedRecord, line, "Invalid statement balance or missing account.");
