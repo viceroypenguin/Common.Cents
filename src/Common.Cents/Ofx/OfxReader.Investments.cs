@@ -90,7 +90,7 @@ internal sealed partial class OfxReader
 		var kind = action is "RETOFCAP" ? IncomeKind.ReturnOfCapital : entry.Text("INCOMETYPE") switch
 		{
 			"DIV" => IncomeKind.Dividend,
-			"INTEREST" => IncomeKind.Interest,
+			"INT" or "INTEREST" => IncomeKind.Interest,
 			"CGLONG" or "CGSHORT" => IncomeKind.CapitalGain,
 			_ => IncomeKind.Other,
 		};
