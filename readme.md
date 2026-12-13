@@ -71,7 +71,7 @@ The XML reader accepts bank-to-customer account reports (`camt.052`), statements
 
 The reader skips informational entries with a diagnostic and marks future entries as pending. An explicit counterparty IBAN links to a local account only when the match is unique. Each reported side remains separate.
 
-One bank entry becomes one cash movement. When a batch includes several transaction details, the reader emits allocations only if their currencies and amounts reconcile with the entry. Otherwise the entry stays intact with a diagnostic. The reader recognizes opening, closing, interim and available balances.
+One bank entry becomes one cash movement. When a batch includes several transaction details, the reader emits allocations only if their currencies and amounts reconcile with the entry. Otherwise the entry stays intact with a diagnostic. The reader recognizes opening, closing, prior closing, interim and available balances.
 
 ## Building from source
 

@@ -177,7 +177,7 @@ internal sealed class CamtReader
 	}
 
 	private static string? Reference(XElement? source, string field) =>
-		source.Text(field) is { } id and not "NOTPROVIDED" ? id : null;
+		source.Text(field) is { } id and not ("NOTPROVIDED" or "NONREF") ? id : null;
 
 	private static string? Link(XElement? item) => Reference(item?.Element("Refs"), "EndToEndId");
 
@@ -195,7 +195,7 @@ internal sealed class CamtReader
 		var kind = balance.Element("Tp")?.Element("CdOrPrtry").Text("Cd") switch
 		{
 			"OPBD" => BalanceKind.OpeningLedger,
-			"CLBD" or "ITBD" => BalanceKind.Ledger,
+			"CLBD" or "ITBD" or "PRCD" => BalanceKind.Ledger,
 			"CLAV" or "ITAV" or "OPAV" => BalanceKind.Available,
 			_ => (BalanceKind?)null,
 		};
