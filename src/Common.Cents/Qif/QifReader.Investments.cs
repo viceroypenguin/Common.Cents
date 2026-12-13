@@ -38,7 +38,8 @@ internal sealed partial class QifReader
 			"INTINC" or "INTINCX" or "REINVINT" => ReadIncome(security, total, IncomeKind.Interest, code is "REINVINT"),
 			"MISCINC" or "MISCINCX" => ReadIncome(security, total, IncomeKind.Other, reinvest: false),
 			"RTRNCAP" or "RTRNCAPX" => ReadIncome(security, total, IncomeKind.ReturnOfCapital, reinvest: false),
-			"CGLONG" or "CGSHORT" or "CGMID" or "REINVLG" or "REINVSH" or "REINVMD" =>
+			"CGLONG" or "CGSHORT" or "CGMID" or "CGLONGX" or "CGSHORTX" or "CGMIDX"
+				or "REINVLG" or "REINVSH" or "REINVMD" =>
 				ReadIncome(security, total, IncomeKind.CapitalGain, code.StartsWith("REINV", StringComparison.Ordinal)),
 			_ => Unsupported(action),
 		};
