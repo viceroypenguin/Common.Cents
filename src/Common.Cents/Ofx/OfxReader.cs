@@ -78,9 +78,7 @@ internal sealed partial class OfxReader
 					ReadSecurity(element);
 					break;
 				case "STMTRS" or "CCSTMTRS" or "INVSTMTRS":
-					if (RegisterAccount(element) is { } account)
-						statements.Add((element, account));
-
+					statements.Add((element, RegisterAccount(element)));
 					break;
 				default:
 					break;
@@ -99,26 +97,20 @@ internal sealed partial class OfxReader
 		return _document.Build();
 	}
 
-	private SourceAccount? RegisterAccount(XElement statement)
+	private SourceAccount RegisterAccount(XElement statement)
 	{
 		var from = statement.Element("BANKACCTFROM") ?? statement.Element("CCACCTFROM") ?? statement.Element("INVACCTFROM");
 		var currency = statement.Text("CURDEF");
 		var key = string.Create(CultureInfo.InvariantCulture, $"account-{_document.Accounts.Count + 1}");
-		if (from == null)
-		{
-			Malformed(statement, "Missing statement account identifier.");
-			return null;
-		}
-
-		if (from.Text("ACCTID") is not { } id)
+		if (from == null || from.Text("ACCTID") is not { } id)
 		{
 			// Some QBO exporters leave ACCTID blank. Never merge these statements by bank alone.
-			Malformed(from.Element("ACCTID") ?? from, "Missing account ID. Assign the statement before importing.");
+			Malformed(from?.Element("ACCTID") ?? from ?? statement, "Missing account ID. Assign the statement before importing.");
 			var unidentified = new SourceAccount
 			{
 				Key = key,
 				Name = from.Text("ACCTNAME") ?? "Unidentified account",
-				Kind = Kind(from),
+				Kind = Kind(from ?? statement),
 				Currency = currency,
 				InstitutionId = from.Text("BANKID") ?? from.Text("BROKERID"),
 			};
@@ -156,8 +148,8 @@ internal sealed partial class OfxReader
 	private static AccountKind Kind(XElement account) =>
 		account.Name.LocalName switch
 		{
-			"CCACCTFROM" or "CCACCTTO" => AccountKind.CreditCard,
-			"INVACCTFROM" or "INVACCTTO" => AccountKind.Investment,
+			"CCSTMTRS" or "CCACCTFROM" or "CCACCTTO" => AccountKind.CreditCard,
+			"INVSTMTRS" or "INVACCTFROM" or "INVACCTTO" => AccountKind.Investment,
 			_ => AccountKind.Bank,
 		};
 

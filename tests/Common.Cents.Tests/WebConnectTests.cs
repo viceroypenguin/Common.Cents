@@ -4,6 +4,27 @@ namespace Common.Cents.Tests;
 
 public sealed class WebConnectTests
 {
+	[Fact]
+	public async Task MissingCardAccountsRemainIsolatedAndXmlMayHaveATerminator()
+	{
+		const string Statement = """
+			<CCSTMTRS><CURDEF>GBP</CURDEF><BANKTRANLIST>
+			<STMTTRN><DTPOSTED>20250115</DTPOSTED><TRNAMT>-20</TRNAMT><FITID>x</FITID></STMTTRN>
+			</BANKTRANLIST></CCSTMTRS>
+			""";
+		var result = await ReaderTest.Read($"<?xml version=\"1.0\"?>\n<OFX>{Statement}{Statement}</OFX>\0\n");
+		Assert.Equal(2, result.Diagnostics.Count);
+		Assert.Equal(2, result.Accounts.Count);
+		Assert.Equal(2, result.Transactions.Count);
+		Assert.All(result.Accounts, (a, i) =>
+		{
+			Assert.Equal(AccountKind.CreditCard, a.Kind);
+			Assert.Null(a.SourceId);
+			Assert.Equal(a.Key, result.Transactions[i].AccountKey);
+			Assert.Equal("GBP", result.Transactions[i].Details.Currency);
+		});
+	}
+
 	[Theory]
 	[InlineData("web-connect.qfx", "Café du marché", "CAD")]
 	[InlineData("web-connect.qbo", "Refund", "USD")]

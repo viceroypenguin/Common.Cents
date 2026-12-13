@@ -40,7 +40,8 @@ internal sealed class ExportStream(ReadOnlyMemory<byte> prefix, Stream source) :
 		if (start.StartsWith("OFXHEADER:", StringComparison.OrdinalIgnoreCase))
 		{
 			// Web Connect headers can be wrapped onto a single line with adjacent fields.
-			var header = start.Split('<', 2)[0].Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
+			var header = start.Split('<', 2)[0].Replace(" ", "", StringComparison.Ordinal)
+				.Replace("\t", "", StringComparison.Ordinal).ToUpperInvariant();
 			if (header.Contains("ENCODING:UTF", StringComparison.Ordinal)
 				|| header.Contains("ENCODING:UNICODE", StringComparison.Ordinal))
 			{

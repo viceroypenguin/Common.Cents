@@ -54,7 +54,7 @@ The decoder buffers the OFX document, prohibits XML DTDs, and handles omitted SG
 
 ### Quicken and QuickBooks Web Connect
 
-OFX-based `.qfx` and `.qbo` files use the same reader. Both paths and streams report `FinancialFormat.Ofx` because the data can be identical. The reader accepts Intuit metadata, compact headers and trailing NULs. A statement with an empty account ID gets its own document-local account, a null `SourceId` and a diagnostic. Resolve it before importing.
+OFX-based `.qfx` and `.qbo` files use the same reader. Both paths and streams report `FinancialFormat.Ofx` because the data can be identical. The reader accepts Intuit metadata, compact headers and trailing NULs. A statement with a missing account or empty account ID gets its own document-local account, a null `SourceId` and a diagnostic. Resolve it before importing.
 
 ## Building from source
 

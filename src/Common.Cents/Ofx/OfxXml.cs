@@ -15,6 +15,8 @@ internal static class OfxXml
 
 	public static async Task<XElement> LoadAsync(string text, int firstLine, CancellationToken cancellationToken)
 	{
+		// Some Web Connect exports end with a C string terminator.
+		text = text.TrimEnd('\0', '\r', '\n', ' ', '\t');
 		if (text.StartsWith("OFXHEADER:", StringComparison.OrdinalIgnoreCase))
 		{
 			var start = text.IndexOf('<', StringComparison.Ordinal);
@@ -22,8 +24,7 @@ internal static class OfxXml
 				throw new XmlException("Missing OFX body.", innerException: null, firstLine, 1);
 
 			firstLine += text[..start].ReplaceLineEndings("\n").AsSpan().Count('\n');
-			// Some Web Connect exports end with a C string terminator.
-			text = CloseSgmlFields(text.TrimEnd('\0', '\r', '\n', ' ', '\t'), start, cancellationToken);
+			text = CloseSgmlFields(text, start, cancellationToken);
 		}
 
 		using var input = new StringReader(text);
