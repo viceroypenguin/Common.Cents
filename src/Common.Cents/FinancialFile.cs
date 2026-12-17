@@ -79,6 +79,12 @@ public static class FinancialFile
 				return await XmlExport.ReadAsync(text, lineNumber, cancellationToken).ConfigureAwait(false);
 			}
 
+			if (SwiftReader.IsHeader(line.TrimStart()))
+			{
+				var rest = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+				return SwiftReader.Read(line + "\n" + rest, lineNumber, cancellationToken);
+			}
+
 			if (CsvReader.Delimiter(line) is { } delimiter)
 			{
 				var csvOptions = options.CsvOptions;
