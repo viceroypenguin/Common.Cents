@@ -85,12 +85,51 @@ public sealed class CsvReaderTests
 			03/04/24;Payment;1.023,45;
 			04/04/24;Refund;;20,50
 			05/04/24;Conflicting;1;2
-			""", new() { CsvOptions = new() { NumberFormat = CsvNumberFormat.DecimalComma, DateOrder = CsvDateOrder.DayMonthYear } });
+			""", new()
+		{
+			CsvOptions = new() { DateOrder = CsvDateOrder.DayMonthYear, NumberFormat = CsvNumberFormat.DecimalComma },
+		});
 		Assert.Empty(result.Accounts);
 		Assert.Equal(new DateOnly(2024, 4, 3), result.Transactions[0].Date);
 		Assert.Equal(-1023.45m, Assert.IsType<CashMovement>(result.Transactions[0].Details).Amount);
 		Assert.Equal(20.50m, Assert.IsType<CashMovement>(result.Transactions[1].Details).Amount);
 		Assert.Equal(4, Assert.Single(result.Diagnostics).Line);
+	}
+
+	[Fact]
+	public async Task QifAndCsvUseIndependentDateAndNumberFormats()
+	{
+		var options = new FinancialReadOptions
+		{
+			QifOptions = new() { DateOrder = QifDateOrder.MonthDayYear, NumberFormat = QifNumberFormat.DecimalPoint },
+			CsvOptions = new() { DateOrder = CsvDateOrder.DayMonthYear, NumberFormat = CsvNumberFormat.DecimalComma },
+		};
+
+		var qif = await ReaderTest.Read("!Type:Bank\nD03/04/24\nT1,234.56\n^", options);
+		var csv = await ReaderTest.Read("Date;Amount\n03/04/24;1.234,56", options);
+
+		Assert.Empty(qif.Diagnostics);
+		Assert.Empty(csv.Diagnostics);
+		var qifTransaction = Assert.Single(qif.Transactions);
+		var csvTransaction = Assert.Single(csv.Transactions);
+		Assert.Equal(new DateOnly(2024, 3, 4), qifTransaction.Date);
+		Assert.Equal(new DateOnly(2024, 4, 3), csvTransaction.Date);
+		Assert.Equal(1234.56m, Assert.IsType<CashMovement>(qifTransaction.Details).Amount);
+		Assert.Equal(1234.56m, Assert.IsType<CashMovement>(csvTransaction.Details).Amount);
+	}
+
+	[Theory]
+	[InlineData((CsvDateOrder)99, CsvNumberFormat.DecimalPoint)]
+	[InlineData(CsvDateOrder.Auto, (CsvNumberFormat)99)]
+	public async Task RejectsInvalidCsvSettings(CsvDateOrder dateOrder, CsvNumberFormat numberFormat)
+	{
+		var options = new FinancialReadOptions
+		{
+			CsvOptions = new() { DateOrder = dateOrder, NumberFormat = numberFormat },
+		};
+
+		await Assert.ThrowsAsync<ArgumentOutOfRangeException>("options",
+			() => ReaderTest.Read("Date,Amount\n2025-01-01,1", options));
 	}
 
 	[Fact]
