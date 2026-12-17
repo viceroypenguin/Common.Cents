@@ -1,0 +1,13 @@
+!Type:Bank
+D03/25/099Point of sale at Sam's
+T-1,234.56
+C*
+N4001
+PSam's
+MHousehold supplies
+LHome:Supplies
+^^
+D 3/26' 4
+T50.01
+PRefund
+^

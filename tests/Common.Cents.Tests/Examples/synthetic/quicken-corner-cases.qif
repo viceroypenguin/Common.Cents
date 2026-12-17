@@ -1,0 +1,47 @@
+!Account
+NExample Liability
+T
+^
+!Type:ûÿÿÿ
+D2024-10-15
+T-12.50
+PExample payment
+^
+!Account
+NExample Brokerage
+TInvst
+^
+!Type:Invst
+D11/30'24
+NBuy
+YExample New Name
+Q7
+CR
+MNAME CHANGED         N/C FROM
+^
+D11/30'24
+NSell
+YExample Old Name
+Q7
+CR
+MNAME CHANGED         N/C TO
+^
+D10/31' 7
+NShrsIn
+YExample Empty Fund
+M0 shares added to account
+^
+D10/31' 7
+NShrsIn
+YExample Fund
+Q3
+^
+!Type:Security
+NExample Fund
+SDEMO
+TMutual Fund
+^
+!Type:Prices
+"MISSING",," 6/15' 7"
+"DEMO",10.25," 6/15' 7"
+^

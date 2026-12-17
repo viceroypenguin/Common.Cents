@@ -1,0 +1,76 @@
+!Option:AutoSwitch
+!Account
+NChecking
+TBank
+^
+NBrokerage
+TInvst
+^
+!Clear:AutoSwitch
+!Type:Cat
+NFood
+DGroceries
+E
+^
+!Account
+NChecking
+TBank
+/12/31/2023
+$1,000.00
+^
+!Type:Bank
+D1/31/24
+T-50.00
+PMarket
+SFood
+EWeekly shop
+$-40.00
+S[Savings]
+$-10.00
+^
+!Account
+NBrokerage
+^
+!Type:Invst
+D1/31/24
+NBuy
+YExample Fund
+Q4.25
+I10
+O0.50
+T43.00
+^
+D2/15'24
+NStkSplit
+YExample Fund
+Q20
+^
+D2/16'24
+NDivX
+YExample Fund
+T3.75
+LIncome|[Checking]
+^
+D2/18'24
+NShrsOut
+YExample Fund
+Q2.25
+^
+!Type:Prices
+"EXF",12 3/8,"2/19/24"
+"EXF",13.40,"2/20/24"
+^
+!Type:Security
+NExample Fund
+SEXF
+TMutual Fund
+^
+!Account
+NSavings
+TBank
+^
+!Type:Bank
+D1/31/24
+T10
+L[Checking]
+^

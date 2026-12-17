@@ -7,16 +7,16 @@ Common.Cents is a .NET library in development for reading QIF and OFX exports in
 ```csharp
 using Common.Cents;
 
-var options = new FinancialReadOptions { DateOrder = QifDateOrder.MonthDayYear };
-FinancialDocument document = await FinancialFile.ReadAsync(stream, options, cancellationToken);
-if (document.IsPartial)
+var options = new FinancialReadOptions
 {
-    foreach (var issue in document.Diagnostics)
-        Console.WriteLine($"Line {issue.Line} ({issue.Code}) {issue.Message}");
-}
+    QifOptions = new() { DateOrder = QifDateOrder.MonthDayYear },
+};
+FinancialDocument document = await FinancialFile.ReadAsync(stream, options, cancellationToken);
+foreach (var issue in document.Diagnostics)
+    Console.WriteLine($"Line {issue.Line} ({issue.Severity}, {issue.Code}) {issue.Message}");
 ```
 
-The path overload accepts the same options. The stream overload reads from the current position and leaves the stream open. Cancellation, invalid arguments, and I/O errors propagate to the caller. Check `IsPartial` before using the result. Diagnostics contain a stable code and a one-based source line.
+The path overload accepts the same options. The stream overload reads from the current position and leaves the stream open. Cancellation, invalid arguments, and I/O errors propagate to the caller. Check `IsPartial` before using the result. Diagnostics contain a severity, a stable code, and a one-based source line.
 
 The document and its entries are records with named `init` properties. Use an object initializer when creating one in application code.
 
@@ -30,7 +30,19 @@ var payment = new FinancialTransaction
 
 Keys connect related records within a document. Transactions and balances can have a null account key when the export omits the account. Source transaction IDs are scoped to their account. Cash flows and changes in shares are signed. Each reported transfer remains separate so consumers can reconcile both sides. Consumers also decide how to post entries and adjust lots for a stock split.
 
-This first layer defines the API. Recognized formats return `UnsupportedFormat` until their readers are added.
+## QIF
+
+The reader follows account and section changes in Quicken-style and Microsoft Money exports. It reads banking, credit card, cash, asset and liability records, split allocations, account balances, categories, securities and quoted prices. A bank export without an account keeps a null account key. Bracketed transfer destinations keep their names even if the account is absent.
+
+- The default date order accepts unambiguous dates. For `03/04/24` it reports `AmbiguousDate` and skips the record. Set `QifOptions.DateOrder` to `MonthDayYear`, `DayMonthYear`, or `YearMonthDay` and read again. Two-digit years use 1950–2049, with apostrophe years in the 2000s.
+- The default number format is `1,234.56`. Set `QifOptions.NumberFormat` to `QifNumberFormat.DecimalComma` for `1.234,56`. Use `Encoding` to override UTF-8 for older exports. A byte order mark takes precedence.
+- Investment events include purchases, sales, distributions, reinvestments, cash and share transfers, and stock splits. For Quicken's `NStkSplit`, `Q20` gives a ratio of 2 and `Q5` gives 0.5.
+- A `T` account type with payload `01` (hex) and a `!Type:` header with payload `FB FF FF FF` are accepted as `Oth L`. Each produces a `NonstandardQifAccountType` warning.
+- Adjacent amount-less `Buy` and `Sell` records in one investment section are skipped when their dates and share quantities match and their memos mark opposite sides of a name change between two security names.
+- A share addition with a memo reporting zero shares and a missing or zero quantity produces a `QifZeroShareAddition` warning. A price row with an empty price field produces a `MissingQifPrice` warning. The reader skips both kinds of record.
+- Unsupported actions, class and memorized-transaction sections, and malformed records produce diagnostics. Valid records remain available.
+
+OFX input returns `UnsupportedFormat` until the OFX reader is added.
 
 ## Building from source
 

@@ -11,6 +11,19 @@ public sealed record ReadDiagnostic
 
 	/// <summary>A human-readable description of the problem.</summary>
 	public required string Message { get; init; }
+
+	/// <summary>Whether the issue prevented a complete read or was recovered.</summary>
+	public ReadDiagnosticSeverity Severity { get; init; }
+}
+
+/// <summary>The effect of a diagnostic on the read result.</summary>
+public enum ReadDiagnosticSeverity
+{
+	/// <summary>The issue may have prevented some or all of the export from being read.</summary>
+	Error,
+
+	/// <summary>The reader recovered from a nonstandard value or skipped a record with no reportable data.</summary>
+	Warning,
 }
 
 /// <summary>Stable identifiers for problems that may require a caller's attention.</summary>
@@ -45,4 +58,13 @@ public enum ReadDiagnosticCode
 
 	/// <summary>A statement reported a failure.</summary>
 	StatementError = 9,
+
+	/// <summary>The reader interpreted a nonstandard QIF type as an other liability.</summary>
+	NonstandardQifAccountType = 100,
+
+	/// <summary>The reader skipped a QIF share addition whose memo reported zero shares.</summary>
+	QifZeroShareAddition = 101,
+
+	/// <summary>The reader skipped a QIF security price row with an empty price field.</summary>
+	MissingQifPrice = 102,
 }
