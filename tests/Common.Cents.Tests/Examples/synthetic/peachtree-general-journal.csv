@@ -1,0 +1,6 @@
+"Date","Reference","Date Clear in Bank Rec","Number of Distributions","G/L Account","Description","Amount","Job ID","Transaction Period","Transaction Number"
+"02/03/25","J-001","","3","01010","Transfer, net of fees","98.50","","2","701"
+"02/03/25","J-001","","3","06010","Processing fees","1.50","","2","701"
+"02/03/25","J-001","","3","01020","Transfer from clearing","-100.00","","2","701"
+"02/03/25","J-001","","2","01010","Second transfer","25.00","","2","702"
+"02/03/25","J-001","","2","01020","Transfer from clearing","-25.00","","2","702"

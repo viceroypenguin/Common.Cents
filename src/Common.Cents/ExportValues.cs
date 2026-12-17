@@ -22,6 +22,17 @@ internal static class ExportValues
 		return decimal.TryParse(text, Styles, info, out var value) ? value : null;
 	}
 
+	public static decimal? AccountingNumber(string? text, bool decimalComma)
+	{
+		if (text == null)
+			return null;
+
+		if (text is ['(', .., ')'])
+			return text[1] is '-' or '+' ? null : -Number(text[1..^1], decimalComma);
+
+		return Number(text, decimalComma);
+	}
+
 	public static decimal? Price(string text, bool decimalComma)
 	{
 		if (!text.Contains('/', StringComparison.Ordinal))
