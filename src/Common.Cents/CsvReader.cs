@@ -4,8 +4,9 @@ namespace Common.Cents;
 
 internal sealed class CsvReader(CsvOptions options)
 {
-	private readonly DocumentBuilder _document = new(FinancialFormat.Csv);
+	private DocumentBuilder _document = new(FinancialFormat.Csv);
 	private readonly Dictionary<string, int> _columns = [with(StringComparer.OrdinalIgnoreCase)];
+	private PeachtreeCsvReader? _peachtree;
 
 	public static string? Delimiter(string header)
 	{
@@ -40,7 +41,7 @@ internal sealed class CsvReader(CsvOptions options)
 
 				if (width == 0)
 				{
-					if (!ReadHeader(fields, line))
+					if (!ReadHeader(fields, line, options))
 						break;
 
 					width = fields.Length;
@@ -48,19 +49,26 @@ internal sealed class CsvReader(CsvOptions options)
 				else if (fields.Length == width || (fields.Length == width + 1 && fields[^1].Length == 0))
 					ReadRow(fields, line);
 				else
-					_document.Report(ReadDiagnosticCode.MalformedRecord, line, "Unexpected CSV field count.");
+					MalformedRow(line, "Unexpected CSV field count.");
 			}
 			catch (MalformedLineException)
 			{
-				_document.Report(ReadDiagnosticCode.MalformedRecord, line, "Invalid CSV quoting.");
+				MalformedRow(line, "Invalid CSV quoting.");
 			}
 		}
 
+		_peachtree?.DiscardIncompleteEntry();
 		return _document.Build();
 	}
 
-	private bool ReadHeader(string[] fields, int line)
+	private bool ReadHeader(string[] fields, int line, CsvOptions options)
 	{
+		var isPeachtree = PeachtreeCsvReader.IsJournalHeader(fields);
+		if (isPeachtree)
+			_document = new(FinancialFormat.PeachtreeCsv);
+		else if (!Enum.IsDefined(options.DateOrder) || !Enum.IsDefined(options.NumberFormat))
+			throw new ArgumentOutOfRangeException(nameof(options), "Invalid CSV date order or number format.");
+
 		for (var i = 0; i < fields.Length; i++)
 		{
 			var name = fields[i].Trim();
@@ -69,6 +77,12 @@ internal sealed class CsvReader(CsvOptions options)
 				_document.Report(ReadDiagnosticCode.MalformedRecord, line, $"Duplicate CSV column {name}.");
 				return false;
 			}
+		}
+
+		if (isPeachtree)
+		{
+			_peachtree = new(_document, _columns);
+			return _peachtree.ReadHeader(line);
 		}
 
 		Alias("Date", "Posting Date", "Posted Date", "Post Date", "Booking Date", "Transaction Date");
@@ -103,6 +117,12 @@ internal sealed class CsvReader(CsvOptions options)
 
 	private void ReadRow(string[] fields, int line)
 	{
+		if (_peachtree is { } peachtree)
+		{
+			peachtree.ReadRow(fields, line);
+			return;
+		}
+
 		string? Get(string name) =>
 			_columns.TryGetValue(name, out var i) && fields[i].Trim() is { Length: > 0 } value ? value : null;
 
@@ -196,15 +216,12 @@ internal sealed class CsvReader(CsvOptions options)
 		return signed == null || amount == net ? net : null;
 	}
 
-	private decimal? Money(string? value)
+	private decimal? Money(string? value) =>
+		ExportValues.AccountingNumber(value, options.NumberFormat == CsvNumberFormat.DecimalComma);
+
+	private void MalformedRow(int line, string message)
 	{
-		if (value == null)
-			return null;
-
-		var decimalComma = options.NumberFormat == CsvNumberFormat.DecimalComma;
-		if (value is ['(', .., ')'])
-			return value[1] is '-' or '+' ? null : -ExportValues.Number(value[1..^1], decimalComma);
-
-		return ExportValues.Number(value, decimalComma);
+		_document.Report(ReadDiagnosticCode.MalformedRecord, line, message);
+		_peachtree?.RejectDistribution();
 	}
 }

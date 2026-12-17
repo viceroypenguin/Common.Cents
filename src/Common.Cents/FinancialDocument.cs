@@ -52,6 +52,8 @@ public enum FinancialFormat
 	Bai2,
 	/// <summary>Intuit Interchange Format.</summary>
 	Iif,
+	/// <summary>A Peachtree or Sage 50 U.S. delimited journal export.</summary>
+	PeachtreeCsv,
 }
 
 /// <summary>An account and its optional external identifiers, scoped to the institution.</summary>

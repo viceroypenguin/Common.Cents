@@ -93,12 +93,8 @@ public static class FinancialFile
 
 			if (CsvReader.Delimiter(line) is { } delimiter)
 			{
-				var csvOptions = options.CsvOptions;
-				if (!Enum.IsDefined(csvOptions.DateOrder) || !Enum.IsDefined(csvOptions.NumberFormat))
-					throw new ArgumentOutOfRangeException(nameof(options), "Invalid CSV date order or number format.");
-
 				var rest = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-				return new CsvReader(csvOptions).Read(line + "\n" + rest, delimiter, lineNumber, cancellationToken);
+				return new CsvReader(options.CsvOptions).Read(line + "\n" + rest, delimiter, lineNumber, cancellationToken);
 			}
 
 			return Failure(format, ReadDiagnosticCode.UnsupportedFormat, lineNumber, "No reader for this format.");

@@ -1,0 +1,3 @@
+"Deposit Ticket ID","Customer ID","Reference","Receipt Number","Date","Cash Account","Cash Amount","Discount Account","Number of Distributions","Invoice Paid","Discount Amount","Description","G/L Account","Amount","Transaction Number"
+"D001","C001","RC-001","001","02/03/25","01010","98.00","06200","2","","1.00","Example receipt","04001","-60.00","801"
+"D001","C001","RC-001","001","02/03/25","","","","2","","1.00","Second distribution","04002","-40.00","801"

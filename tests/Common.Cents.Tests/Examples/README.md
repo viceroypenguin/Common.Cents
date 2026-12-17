@@ -6,6 +6,8 @@
 
 The QuickBooks IIF fixture uses invented accounts and amounts in a `TRNS`/`SPL`/`ENDTRNS` layout documented by the Stripe IIF converter. [Fixture](synthetic/quickbooks-journal.iif) · [IIF layout example](https://github.com/gtolle/stripe-iiftoqbo/tree/9a75fa647f97dcb197888ef8a48bea8bab95a81e#quickstart)
 
+The synthetic Peachtree CSVs follow Sage 50 U.S. journal export column layouts and use invented accounts and amounts. [General journal](synthetic/peachtree-general-journal.csv) · [Cash receipts](synthetic/peachtree-cash-receipts.csv) · [Cash disbursements](synthetic/peachtree-cash-disbursements.csv) · [Sage 50 template examples](https://github.com/celerp/celerp/blob/88da0b5dd9b8525cb897576fef10bea9aa9bbd21/tests/fixtures/sage50_export/build.py)
+
 ## Upstream examples
 
 The test suite reads these exports from disk through the public path and stream overloads. No download is needed during a build or test run. Each file retains its original name, bytes, line endings and encoding. The source links pin the revision used for the tests.
