@@ -105,6 +105,17 @@ internal sealed partial class QifReader
 
 	private ShareTransfer? ReadShares(string? security, bool incoming)
 	{
+		if (incoming && security != null
+			&& Get('M') is { Value: { } memo } memoField
+			&& (NormalizeMemo(memo) is "0 SHARES ADDED TO ACCOUNT" or "0 SHARES ADDED TO THE ACCOUNT")
+			&& HasOnlyUnpricedInvestmentFields()
+			&& (Get('Q')?.Value is not { } quantity || ParseAmount(quantity) == 0m))
+		{
+			_document.Report(ReadDiagnosticCode.QifZeroShareAddition, memoField.Line,
+				"Skipped a share addition whose memo reported zero shares.", ReadDiagnosticSeverity.Warning);
+			return null;
+		}
+
 		if (Position(security) is not { } position)
 			return null;
 

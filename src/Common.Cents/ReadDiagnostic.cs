@@ -22,7 +22,7 @@ public enum ReadDiagnosticSeverity
 	/// <summary>The issue may have prevented some or all of the export from being read.</summary>
 	Error,
 
-	/// <summary>The reader recovered from a nonstandard value and retained the data.</summary>
+	/// <summary>The reader recovered from a nonstandard value or skipped a record with no reportable data.</summary>
 	Warning,
 }
 
@@ -61,4 +61,10 @@ public enum ReadDiagnosticCode
 
 	/// <summary>The reader interpreted a nonstandard QIF type as an other liability.</summary>
 	NonstandardQifAccountType = 100,
+
+	/// <summary>The reader skipped a QIF share addition whose memo reported zero shares.</summary>
+	QifZeroShareAddition = 101,
+
+	/// <summary>The reader skipped a QIF security price row with an empty price field.</summary>
+	MissingQifPrice = 102,
 }

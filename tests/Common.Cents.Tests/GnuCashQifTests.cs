@@ -183,8 +183,10 @@ public sealed class GnuCashQifTests
 	public async Task PricesKeepValidFractionsAfterAnUnterminatedTrade()
 	{
 		var result = await Read("price");
-		Assert.Equal([(ReadDiagnosticCode.MalformedRecord, 48), (ReadDiagnosticCode.InvalidNumber, 83)],
-			result.Diagnostics.Select(d => (d.Code, d.Line)));
+		Assert.Equal([
+			(ReadDiagnosticCode.MalformedRecord, ReadDiagnosticSeverity.Error, 48),
+			(ReadDiagnosticCode.MissingQifPrice, ReadDiagnosticSeverity.Warning, 83),
+		], result.Diagnostics.Select(d => (d.Code, d.Severity, d.Line)));
 		Assert.Equal(2, result.Transactions.Count);
 		Assert.Equal(8, result.Prices.Count);
 		var abc = Assert.Single(result.Securities, s => s.Symbol is "ABC");

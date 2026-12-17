@@ -1,4 +1,10 @@
-# Upstream examples
+# Test examples
+
+## Synthetic examples
+
+[`synthetic/quicken-corner-cases.qif`](synthetic/quicken-corner-cases.qif) uses made-up records to exercise four Quicken export cases. It contains the legacy `Oth L` payloads `01` in an account type and `FB FF FF FF` in a section header, an adjacent security name-change pair, a share addition with a zero-share memo, and a blank price row. The legacy payloads are literal bytes. This example is covered by the repository's MIT license.
+
+## Upstream examples
 
 The test suite reads these exports from disk through the public path and stream overloads. No download is needed during a build or test run. Each file retains its original name, bytes, line endings and encoding. The source links pin the revision used for the tests.
 

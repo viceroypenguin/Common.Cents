@@ -64,6 +64,7 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 
 	private void DiscardIncompleteRecord()
 	{
+		ReportUnpairedNameChange();
 		if (_fields.Count == 0)
 			return;
 
@@ -118,6 +119,10 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 	private void ReadRecord()
 	{
 		var name = Get('N')?.Value;
+		if (_section == Section.Investment && TryReadNameChange(name))
+			return;
+
+		ReportUnpairedNameChange();
 		switch (_section)
 		{
 			case Section.Skip:
@@ -200,13 +205,8 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 	}
 
 	private void WarnLegacyLiabilityType(int line) =>
-		_document.Diagnostics.Add(new()
-		{
-			Code = ReadDiagnosticCode.NonstandardQifAccountType,
-			Line = line,
-			Message = "Interpreted a nonstandard QIF account type as Oth L.",
-			Severity = ReadDiagnosticSeverity.Warning,
-		});
+		_document.Report(ReadDiagnosticCode.NonstandardQifAccountType, line,
+			"Interpreted a nonstandard QIF account type as Oth L.", ReadDiagnosticSeverity.Warning);
 
 	private void ReadPrice(Field field)
 	{
@@ -220,7 +220,15 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 			return;
 		}
 
-		var price = QifValues.Price(text[(first + 1)..last].Trim(' ', '"'), options.NumberFormat);
+		var priceText = text[(first + 1)..last].Trim(' ', '"');
+		if (string.IsNullOrWhiteSpace(priceText))
+		{
+			_document.Report(ReadDiagnosticCode.MissingQifPrice, field.Line,
+				"Skipped a security price row with a missing price.", ReadDiagnosticSeverity.Warning);
+			return;
+		}
+
+		var price = QifValues.Price(priceText, options.NumberFormat);
 		if (price == null)
 			_document.Report(ReadDiagnosticCode.InvalidNumber, field.Line, "Invalid security price.");
 		else if (Date(text[(last + 1)..].Trim(' ', '"'), field.Line) is { } date)
@@ -269,7 +277,7 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 
 	private DateOnly? Date(string text, int line)
 	{
-		var date = QifValues.Date(text, options.DateOrder, out var ambiguous);
+		var date = ParseDate(text, out var ambiguous);
 		if (ambiguous)
 			_document.Report(ReadDiagnosticCode.AmbiguousDate, line, "Set QifOptions.DateOrder to interpret this date.");
 		else if (date == null)
@@ -277,6 +285,8 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 
 		return date;
 	}
+
+	private DateOnly? ParseDate(string text, out bool ambiguous) => QifValues.Date(text, options.DateOrder, out ambiguous);
 
 	private decimal? Number(Field? field, bool required = true)
 	{
@@ -290,10 +300,12 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 
 		var number = field.Code == 'I'
 			? QifValues.Price(text, options.NumberFormat)
-			: QifValues.Number(text, options.NumberFormat);
+			: ParseAmount(text);
 		if (number == null)
 			_document.Report(ReadDiagnosticCode.InvalidNumber, field.Line, "Invalid amount or quantity.");
 
 		return number;
 	}
+
+	private decimal? ParseAmount(string text) => QifValues.Number(text, options.NumberFormat);
 }

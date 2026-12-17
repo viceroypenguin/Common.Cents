@@ -38,7 +38,9 @@ The reader follows account and section changes in Quicken-style and Microsoft Mo
 - The default number format is `1,234.56`. Set `QifOptions.NumberFormat` to `QifNumberFormat.DecimalComma` for `1.234,56`. Use `Encoding` to override UTF-8 for older exports. A byte order mark takes precedence.
 - Investment events include purchases, sales, distributions, reinvestments, cash and share transfers, and stock splits. For Quicken's `NStkSplit`, `Q20` gives a ratio of 2 and `Q5` gives 0.5.
 - A `T` account type with payload `01` (hex) and a `!Type:` header with payload `FB FF FF FF` are accepted as `Oth L`. Each produces a `NonstandardQifAccountType` warning.
-- Unsupported actions, class and memorized-transaction sections, and malformed records produce diagnostics. Valid records remain available. The reader does not infer renames or match transfers from transaction history.
+- Adjacent amount-less `Buy` and `Sell` records in one investment section are skipped when their dates and share quantities match and their memos mark opposite sides of a name change between two security names.
+- A share addition with a memo reporting zero shares and a missing or zero quantity produces a `QifZeroShareAddition` warning. A price row with an empty price field produces a `MissingQifPrice` warning. The reader skips both kinds of record.
+- Unsupported actions, class and memorized-transaction sections, and malformed records produce diagnostics. Valid records remain available.
 
 OFX input returns `UnsupportedFormat` until the OFX reader is added.
 
