@@ -15,6 +15,8 @@ internal static class OfxXml
 
 	public static async Task<XElement> LoadAsync(string text, int firstLine, CancellationToken cancellationToken)
 	{
+		// Some Web Connect exports end with a C string terminator.
+		text = text.TrimEnd('\0', '\r', '\n', ' ', '\t');
 		if (text.StartsWith("OFXHEADER:", StringComparison.OrdinalIgnoreCase))
 		{
 			var start = text.IndexOf('<', StringComparison.Ordinal);
@@ -91,5 +93,5 @@ internal static class OfxXml
 	private static bool IsScalar(string tag) => tag is
 		"TRNAMT" or "FITID" or "NAME" or "MEMO" or "CHECKNUM" or "REFNUM" or "PAYEEID" or "DTPOSTED" or "DTTRADE"
 		or "BALAMT" or "DTASOF" or "ACCTID" or "ACCTTYPE" or "BANKID" or "BROKERID" or "BRANCHID" or "CURDEF"
-		or "UNIQUEID" or "UNIQUEIDTYPE" or "UNITS" or "UNITPRICE" or "TOTAL" or "NUMERATOR" or "DENOMINATOR";
+		or "INTU.BID" or "INTU.USERID" or "UNIQUEID" or "UNIQUEIDTYPE" or "UNITS" or "UNITPRICE" or "TOTAL" or "NUMERATOR" or "DENOMINATOR";
 }
