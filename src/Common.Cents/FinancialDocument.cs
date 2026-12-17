@@ -27,8 +27,8 @@ public sealed record FinancialDocument
 	/// <summary>The issues encountered while reading the export.</summary>
 	public IReadOnlyList<ReadDiagnostic> Diagnostics { get; init; } = [];
 
-	/// <summary>True if the reader encountered issues. Review diagnostics before importing.</summary>
-	public bool IsPartial => Diagnostics.Count != 0;
+	/// <summary>True if the reader encountered an error. Review diagnostics before importing.</summary>
+	public bool IsPartial => Diagnostics.Any(d => d.Severity == ReadDiagnosticSeverity.Error);
 }
 
 /// <summary>Format detected from the contents of an export.</summary>

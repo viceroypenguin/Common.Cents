@@ -47,7 +47,8 @@ public static class FinancialFile
 		cancellationToken.ThrowIfCancellationRequested();
 		options ??= new();
 
-		using var reader = new StreamReader(stream, options.Encoding ?? Encoding.UTF8, leaveOpen: true);
+		using var qifProbe = new QifLegacySectionProbe(stream);
+		using var reader = new StreamReader(qifProbe, options.Encoding ?? Encoding.UTF8, leaveOpen: true);
 		var lineNumber = 0;
 
 		while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
@@ -59,13 +60,16 @@ public static class FinancialFile
 				continue;
 
 			var format = DetectFormat(line.TrimStart());
+			if (format != FinancialFormat.Qif)
+				qifProbe.StopTracking();
+
 			if (format == FinancialFormat.Qif)
 			{
 				var qifOptions = options.QifOptions;
 				if (!Enum.IsDefined(qifOptions.DateOrder) || !Enum.IsDefined(qifOptions.NumberFormat))
 					throw new ArgumentOutOfRangeException(nameof(options), "Invalid QIF date order or number format.");
 
-				return await new QifReader(qifOptions).ReadAsync(reader, line, lineNumber, cancellationToken).ConfigureAwait(false);
+				return await new QifReader(qifOptions, qifProbe).ReadAsync(reader, line, lineNumber, cancellationToken).ConfigureAwait(false);
 			}
 
 			return Failure(format, ReadDiagnosticCode.UnsupportedFormat, lineNumber, "No reader for this format.");

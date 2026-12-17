@@ -1,6 +1,6 @@
 namespace Common.Cents.Qif;
 
-internal sealed partial class QifReader(QifOptions options)
+internal sealed partial class QifReader(QifOptions options, QifLegacySectionProbe legacySections)
 {
 	private enum Section { Skip, Account, Category, Security, Prices, Cash, Investment }
 
@@ -76,6 +76,13 @@ internal sealed partial class QifReader(QifOptions options)
 
 	private void StartSection(string header, int line)
 	{
+		if (legacySections.IsLegacyLiabilityHeader(line)
+			&& header.StartsWith("!Type:", StringComparison.OrdinalIgnoreCase))
+		{
+			WarnLegacyLiabilityType(line);
+			header = "!Type:Oth L";
+		}
+
 		switch (header.ToUpperInvariant())
 		{
 			case "!ACCOUNT":
@@ -131,16 +138,7 @@ internal sealed partial class QifReader(QifOptions options)
 				break;
 			case Section.Account:
 				_account = name;
-				var kind = Get('T')?.Value?.ToUpperInvariant() switch
-				{
-					"BANK" => AccountKind.Bank,
-					"CASH" => AccountKind.Cash,
-					"CCARD" => AccountKind.CreditCard,
-					"MUTUAL" or "INVST" or "INVESTMENT" or "PORT" or "401(K)/403(B)" or "IRA" or "HSA" => AccountKind.Investment,
-					"OTH A" => AccountKind.OtherAsset,
-					"OTH L" => AccountKind.OtherLiability,
-					_ => AccountKind.Unknown,
-				};
+				var kind = ReadAccountKind(Get('T'));
 				if (kind != AccountKind.Unknown || !_document.Accounts.ContainsKey(name))
 					_document.Accounts[name] = new() { Key = name, Name = name, Kind = kind };
 
@@ -180,6 +178,35 @@ internal sealed partial class QifReader(QifOptions options)
 				throw new InvalidOperationException("Unexpected section.");
 		}
 	}
+
+	private AccountKind ReadAccountKind(Field? type)
+	{
+		if (type is { Value: "\u0001" })
+		{
+			WarnLegacyLiabilityType(type.Line);
+			return AccountKind.OtherLiability;
+		}
+
+		return type?.Value?.ToUpperInvariant() switch
+		{
+			"BANK" => AccountKind.Bank,
+			"CASH" => AccountKind.Cash,
+			"CCARD" => AccountKind.CreditCard,
+			"MUTUAL" or "INVST" or "INVESTMENT" or "PORT" or "401(K)/403(B)" or "IRA" or "HSA" => AccountKind.Investment,
+			"OTH A" => AccountKind.OtherAsset,
+			"OTH L" => AccountKind.OtherLiability,
+			_ => AccountKind.Unknown,
+		};
+	}
+
+	private void WarnLegacyLiabilityType(int line) =>
+		_document.Diagnostics.Add(new()
+		{
+			Code = ReadDiagnosticCode.NonstandardQifAccountType,
+			Line = line,
+			Message = "Interpreted a nonstandard QIF account type as Oth L.",
+			Severity = ReadDiagnosticSeverity.Warning,
+		});
 
 	private void ReadPrice(Field field)
 	{
