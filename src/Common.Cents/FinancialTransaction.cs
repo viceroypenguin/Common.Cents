@@ -37,6 +37,9 @@ public abstract record TransactionDetails
 	/// <summary>Whether the source marked the transaction as cleared or reconciled.</summary>
 	public ClearingStatus ClearingStatus { get; init; }
 
+	/// <summary>True when the source explicitly marks the event as reversing a previous entry.</summary>
+	public bool IsReversal { get; init; }
+
 	/// <summary>Document-local category, if assigned.</summary>
 	public string? CategoryKey { get; init; }
 
@@ -53,6 +56,8 @@ public enum ClearingStatus
 	Cleared,
 	/// <summary>Marked as reconciled.</summary>
 	Reconciled,
+	/// <summary>Reported as pending, before final booking.</summary>
+	Pending,
 }
 
 /// <summary>

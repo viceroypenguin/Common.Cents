@@ -3,17 +3,66 @@ using System.Security;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using Common.Cents.Ofx;
 
-namespace Common.Cents.Ofx;
+namespace Common.Cents;
 
-internal static class OfxXml
+internal static class XmlExport
 {
 	public static int Line(this XElement element) => ((IXmlLineInfo)element).LineNumber;
 
 	public static string? Text(this XElement? parent, string name) =>
 		parent?.Element(name)?.Value.Trim() is { Length: > 0 } value ? value : null;
 
-	public static async Task<XElement> LoadAsync(string text, int firstLine, CancellationToken cancellationToken)
+	public static async Task<FinancialDocument> ReadAsync(string text, int firstLine, CancellationToken cancellationToken)
+	{
+		XElement root;
+		try
+		{
+			root = await LoadAsync(text, firstLine, cancellationToken).ConfigureAwait(false);
+		}
+		catch (XmlException ex)
+		{
+			var format = text.Contains("OFX", StringComparison.OrdinalIgnoreCase) ? FinancialFormat.Ofx
+				: text.Contains("camt.", StringComparison.OrdinalIgnoreCase) ? FinancialFormat.Camt : FinancialFormat.Unknown;
+			return new()
+			{
+				Format = format,
+				Diagnostics =
+				[
+					new()
+					{
+						Code = ReadDiagnosticCode.MalformedRecord,
+						Line = Math.Max(ex.LineNumber, firstLine),
+						Message = "Malformed statement document.",
+					},
+				],
+			};
+		}
+
+		if (root.Name == "OFX")
+			return new OfxReader().Read(root, cancellationToken);
+
+		var message = root.Name == "Document" ? root.Elements().FirstOrDefault() : root;
+		if (message?.Name.LocalName is "BkToCstmrStmt" or "BkToCstmrAcctRpt" or "BkToCstmrDbtCdtNtfctn")
+			return new CamtReader().Read(message, cancellationToken);
+
+		return new()
+		{
+			Format = FinancialFormat.Unknown,
+			Diagnostics =
+			[
+				new()
+				{
+					Code = ReadDiagnosticCode.UnsupportedFormat,
+					Line = root.Line(),
+					Message = "Unknown XML statement format.",
+				},
+			],
+		};
+	}
+
+	private static async Task<XElement> LoadAsync(string text, int firstLine, CancellationToken cancellationToken)
 	{
 		// Some Web Connect exports end with a C string terminator.
 		text = text.TrimEnd('\0', '\r', '\n', ' ', '\t');
@@ -36,11 +85,12 @@ internal static class OfxXml
 			LineNumberOffset = firstLine - 1,
 		});
 		var root = await XElement.LoadAsync(reader, LoadOptions.SetLineInfo, cancellationToken).ConfigureAwait(false);
-		// OFX XML exports can use a default namespace. Keep the line information on the original elements.
+		// Discard versioned namespaces without losing the original line numbers.
+		var ofx = root.Name.LocalName.Equals("OFX", StringComparison.OrdinalIgnoreCase);
 		foreach (var element in root.DescendantsAndSelf())
 		{
 			cancellationToken.ThrowIfCancellationRequested();
-			element.Name = element.Name.LocalName.ToUpperInvariant();
+			element.Name = ofx ? element.Name.LocalName.ToUpperInvariant() : element.Name.LocalName;
 		}
 
 		return root;

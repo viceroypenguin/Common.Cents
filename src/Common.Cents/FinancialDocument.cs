@@ -42,6 +42,8 @@ public enum FinancialFormat
 	Ofx,
 	/// <summary>A delimited bank or card transaction export.</summary>
 	Csv,
+	/// <summary>ISO 20022 bank-to-customer reporting (camt.052, camt.053 or camt.054).</summary>
+	Camt,
 }
 
 /// <summary>An account and its optional external identifiers, scoped to the institution.</summary>

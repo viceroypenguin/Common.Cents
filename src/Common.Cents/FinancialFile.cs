@@ -1,4 +1,3 @@
-using Common.Cents.Ofx;
 using Common.Cents.Qif;
 
 namespace Common.Cents;
@@ -73,11 +72,11 @@ public static class FinancialFile
 				return await new QifReader(qifOptions, qifProbe).ReadAsync(reader, line, lineNumber, cancellationToken).ConfigureAwait(false);
 			}
 
-			if (format == FinancialFormat.Ofx)
+			if (format == FinancialFormat.Ofx || line.TrimStart() is ['<', ..])
 			{
 				var rest = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
 				var text = line.TrimStart() + "\n" + rest;
-				return await new OfxReader().ReadAsync(text, lineNumber, cancellationToken).ConfigureAwait(false);
+				return await XmlExport.ReadAsync(text, lineNumber, cancellationToken).ConfigureAwait(false);
 			}
 
 			if (CsvReader.Delimiter(line) is { } delimiter)
@@ -108,8 +107,7 @@ public static class FinancialFile
 
 		if (line.StartsWith("OFXHEADER:", StringComparison.OrdinalIgnoreCase)
 			|| line.StartsWith("<OFX", StringComparison.OrdinalIgnoreCase)
-			|| line.StartsWith("<?OFX", StringComparison.OrdinalIgnoreCase)
-			|| line.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase))
+			|| line.StartsWith("<?OFX", StringComparison.OrdinalIgnoreCase))
 		{
 			return FinancialFormat.Ofx;
 		}
