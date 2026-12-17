@@ -1,8 +1,7 @@
 namespace Common.Cents;
 
 /// <summary>
-/// One reported event. An accountless export has a null AccountKey.
-/// SourceTransactionId is only meaningful within its source account.
+/// One reported event. Accountless exports and journal entries have a null AccountKey.
 /// </summary>
 public sealed record FinancialTransaction
 {
@@ -12,14 +11,14 @@ public sealed record FinancialTransaction
 	/// <summary>The transaction date interpreted from the source.</summary>
 	public required DateOnly Date { get; init; }
 
-	/// <summary>The source transaction identifier within its account, if supplied.</summary>
+	/// <summary>The source transaction identifier, if supplied. For statements it is scoped to the source account.</summary>
 	public string? SourceTransactionId { get; init; }
 
-	/// <summary>The reported cash movement or investment event.</summary>
+	/// <summary>The reported cash movement, investment event, or journal entry.</summary>
 	public required TransactionDetails Details { get; init; }
 }
 
-/// <summary>Information shared by cash and investment events.</summary>
+/// <summary>Information shared by reported transactions.</summary>
 public abstract record TransactionDetails
 {
 	/// <summary>Currency of the reported amount, when known.</summary>

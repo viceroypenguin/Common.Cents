@@ -72,6 +72,9 @@ public static class FinancialFile
 				return await new QifReader(qifOptions, qifProbe).ReadAsync(reader, line, lineNumber, cancellationToken).ConfigureAwait(false);
 			}
 
+			if (IifReader.IsHeader(line))
+				return await new IifReader().ReadAsync(reader, line, lineNumber, cancellationToken).ConfigureAwait(false);
+
 			if (format == FinancialFormat.Ofx || line.TrimStart() is ['<', ..])
 			{
 				var rest = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);

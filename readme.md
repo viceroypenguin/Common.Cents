@@ -1,6 +1,6 @@
 # Common.Cents
 
-Common.Cents is a .NET library in development for reading bank, credit card and investment exports into a single document of accounts, transactions, securities, prices, and balances. It accepts QIF, OFX (including QFX and QBO), CSV, ISO 20022 CAMT, SWIFT MT940 and MT942, and BAI2.
+Common.Cents is a .NET library in development for reading bank, credit card, investment and ledger exports into a single document of accounts, transactions, securities, prices, and balances. It accepts QIF, OFX (including QFX and QBO), CSV, ISO 20022 CAMT, SWIFT MT940 and MT942, BAI2, and IIF.
 
 ## Reading an export
 
@@ -86,6 +86,12 @@ The BAI2 reader accepts line-oriented version 2 update groups. It follows accoun
 The reader applies the currency’s minor unit and derives the sign from the detail type code. It uses the account currency, then the group currency, then the BAI default of USD. Unsupported or bank-specific detail codes produce a diagnostic. The bank and customer references map to `SourceTransactionId` and `Number`.
 
 Control totals use the original unscaled amounts. Check `IsPartial` before import. A blank account trailer total is accepted for a zero balance of source amounts. Group and file trailer amounts are required. A `ControlTotalMismatch` diagnostic identifies the account, group or file trailer whose expected amount or record count differs.
+
+## QuickBooks Desktop IIF
+
+The reader accepts tab-delimited `!ACCNT` declarations and `TRNS`, `SPL`, and `ENDTRNS` transaction groups. It follows the column headers for each record type. Dates use month-first or ISO order and amounts use a decimal point. Use `Encoding` for older exports.
+
+Each complete, balanced group becomes a `JournalEntry`. Its postings identify ledger accounts through document-local keys and preserve source order, with positive debits and negative credits. The entry retains the source transaction type, ID, number and memo when supplied. Unsupported lists, malformed entries, and mismatched posting totals produce diagnostics.
 
 ## Building from source
 
