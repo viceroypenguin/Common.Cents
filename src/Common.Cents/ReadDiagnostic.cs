@@ -58,6 +58,10 @@ public enum ReadDiagnosticCode
 
 	/// <summary>A statement reported a failure.</summary>
 	StatementError = 9,
+	/// <summary>A statement control total or record count does not match its contents.</summary>
+	ControlTotalMismatch = 10,
+	/// <summary>The source transaction type cannot be mapped safely.</summary>
+	UnsupportedTransactionType = 11,
 
 	/// <summary>The reader interpreted a nonstandard QIF type as an other liability.</summary>
 	NonstandardQifAccountType = 100,
