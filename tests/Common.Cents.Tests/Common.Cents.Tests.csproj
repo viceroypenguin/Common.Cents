@@ -4,6 +4,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+	<None Update="Examples/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
 	<Using Include="Xunit" />
 	<PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
 	<!-- Upgrade the transitive version from the coverage extension on .NET 8. -->
