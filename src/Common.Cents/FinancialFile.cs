@@ -79,6 +79,9 @@ public static class FinancialFile
 				return await XmlExport.ReadAsync(text, lineNumber, cancellationToken).ConfigureAwait(false);
 			}
 
+			if (line.TrimStart().StartsWith("01,", StringComparison.Ordinal))
+				return await new Bai2Reader().ReadAsync(reader, line, lineNumber, cancellationToken).ConfigureAwait(false);
+
 			if (SwiftReader.IsHeader(line.TrimStart()))
 			{
 				var rest = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);

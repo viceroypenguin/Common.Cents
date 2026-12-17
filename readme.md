@@ -1,6 +1,6 @@
 # Common.Cents
 
-Common.Cents is a .NET library in development for reading QIF, OFX, CSV, ISO 20022 and SWIFT bank exports into a single document of accounts, transactions, securities, prices, and balances.
+Common.Cents is a .NET library in development for reading bank, credit card and investment exports into a single document of accounts, transactions, securities, prices, and balances. It accepts QIF, OFX (including QFX and QBO), CSV, ISO 20022 CAMT, SWIFT MT940 and MT942, and BAI2.
 
 ## Reading an export
 
@@ -79,6 +79,14 @@ The reader recognizes tagged MT940 statements and MT942 intraday reports, includ
 
 Opening, closing and available balances are reported independently of transaction amounts. The reader leaves bank-specific structured narrative codes intact.
 
+## BAI2 cash management reports
+
+The BAI2 reader accepts line-oriented version 2 update groups. It follows account changes, reads monetary detail records and continuation text, and captures opening, closing, current and available balances. Summary totals do not create transactions. The reader uses the group as-of date unless a detail carries a value date. Dates use the 1950–2049 window.
+
+The reader applies the currency’s minor unit and derives the sign from the detail type code. It uses the account currency, then the group currency, then the BAI default of USD. Unsupported or bank-specific detail codes produce a diagnostic. The bank and customer references map to `SourceTransactionId` and `Number`.
+
+Control totals use the original unscaled amounts. Check `IsPartial` before import. A blank account trailer total is accepted for a zero balance of source amounts. Group and file trailer amounts are required. A `ControlTotalMismatch` diagnostic identifies the account, group or file trailer whose expected amount or record count differs.
+
 ## Building from source
 
 Install the .NET 11 SDK and the .NET 8, 10, and 11 runtimes. From the repository root, run
@@ -89,7 +97,10 @@ dotnet restore
 dotnet build -c Release --no-restore
 dotnet test -c Release --no-build
 dotnet pack -c Release --no-build -o nupkgs
-dotnet tool run dotnet-validate -- package local ./nupkgs/*.nupkg
+for package in ./nupkgs/*.nupkg
+do
+    dotnet tool run dotnet-validate -- package local "$package"
+done
 ```
 
 The library lives in `src/Common.Cents` and the xUnit tests live in `tests/Common.Cents.Tests`. The build produces local packages only.
