@@ -4,6 +4,8 @@
 
 [`synthetic/quicken-corner-cases.qif`](synthetic/quicken-corner-cases.qif) uses made-up records to exercise four Quicken export cases. It contains the legacy `Oth L` payloads `01` in an account type and `FB FF FF FF` in a section header, an adjacent security name-change pair, a share addition with a zero-share memo, and a blank price row. The legacy payloads are literal bytes. This example is covered by the repository's MIT license.
 
+The QuickBooks IIF fixture uses invented accounts and amounts in a `TRNS`/`SPL`/`ENDTRNS` layout documented by the Stripe IIF converter. [Fixture](synthetic/quickbooks-journal.iif) · [IIF layout example](https://github.com/gtolle/stripe-iiftoqbo/tree/9a75fa647f97dcb197888ef8a48bea8bab95a81e#quickstart)
+
 ## Upstream examples
 
 The test suite reads these exports from disk through the public path and stream overloads. No download is needed during a build or test run. Each file retains its original name, bytes, line endings and encoding. The source links pin the revision used for the tests.

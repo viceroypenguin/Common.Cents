@@ -50,6 +50,8 @@ public enum FinancialFormat
 	Mt942,
 	/// <summary>BAI version 2 cash management balance reporting.</summary>
 	Bai2,
+	/// <summary>Intuit Interchange Format.</summary>
+	Iif,
 }
 
 /// <summary>An account and its optional external identifiers, scoped to the institution.</summary>
@@ -91,6 +93,12 @@ public enum AccountKind
 	OtherAsset,
 	/// <summary>Another type of liability.</summary>
 	OtherLiability,
+	/// <summary>An equity account.</summary>
+	Equity,
+	/// <summary>A revenue or other income account.</summary>
+	Income,
+	/// <summary>An expense or cost account.</summary>
+	Expense,
 }
 
 /// <summary>A category, including its parent path if present. IsIncome is null if unspecified.</summary>
