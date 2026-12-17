@@ -183,6 +183,20 @@ public sealed class QifReaderTests
 		Assert.Equal(new DateOnly(2024, 4, 3), Assert.Single(uk.Transactions).Date);
 	}
 
+	[Theory]
+	[InlineData((QifDateOrder)99, QifNumberFormat.DecimalPoint)]
+	[InlineData(QifDateOrder.Auto, (QifNumberFormat)99)]
+	public async Task RejectsInvalidQifSettings(QifDateOrder dateOrder, QifNumberFormat numberFormat)
+	{
+		var options = new FinancialReadOptions
+		{
+			QifOptions = new() { DateOrder = dateOrder, NumberFormat = numberFormat },
+		};
+
+		await Assert.ThrowsAsync<ArgumentOutOfRangeException>("options",
+			() => ReaderTest.Read("!Type:Bank\nD1/1/25\nT1\n^", options));
+	}
+
 	[Fact]
 	public async Task LocalizedInputHonorsOptionsAndPreservesUnresolvedDestinations()
 	{
