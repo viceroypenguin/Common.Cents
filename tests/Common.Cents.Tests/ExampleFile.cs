@@ -11,7 +11,7 @@ internal static class ExampleFile
 		var document = await FinancialFile.ReadAsync(path, options, token);
 		Assert.Equal(format, document.Format);
 
-		using var stream = File.OpenRead(path);
+		await using var stream = File.OpenRead(path);
 		var fromStream = await FinancialFile.ReadAsync(stream, options, token);
 		Assert.True(stream.CanRead);
 		Assert.Equivalent(document, fromStream, strict: true);

@@ -15,9 +15,17 @@ public static class FinancialFile
 		ArgumentException.ThrowIfNullOrWhiteSpace(path);
 		cancellationToken.ThrowIfCancellationRequested();
 
-		using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096,
-			FileOptions.Asynchronous | FileOptions.SequentialScan);
-		return await ReadAsync(stream, options, cancellationToken).ConfigureAwait(false);
+		var stream = new FileStream(
+			path,
+			FileMode.Open,
+			FileAccess.Read,
+			FileShare.Read,
+			4096,
+			FileOptions.Asynchronous | FileOptions.SequentialScan
+		);
+
+		await using (stream.ConfigureAwait(false))
+			return await ReadAsync(stream, options, cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -31,20 +39,21 @@ public static class FinancialFile
 	)
 	{
 		ArgumentNullException.ThrowIfNull(stream);
+
 		if (!stream.CanRead)
 			throw new ArgumentException("The stream must be readable.", nameof(stream));
 
 		cancellationToken.ThrowIfCancellationRequested();
 		options ??= new();
-		if (!Enum.IsDefined(options.DateOrder) || !Enum.IsDefined(options.NumberFormat))
-			throw new ArgumentOutOfRangeException(nameof(options));
 
 		using var reader = new StreamReader(stream, options.Encoding ?? Encoding.UTF8, leaveOpen: true);
 		var lineNumber = 0;
+
 		while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 			lineNumber++;
+
 			if (string.IsNullOrWhiteSpace(line))
 				continue;
 

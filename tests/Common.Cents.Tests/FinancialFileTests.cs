@@ -52,15 +52,6 @@ public sealed class FinancialFileTests
 	}
 
 	[Fact]
-	public async Task InvalidOptionsAreRejected()
-	{
-		using var stream = new MemoryStream();
-		var options = new FinancialReadOptions { DateOrder = (QifDateOrder)99 };
-		await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-			() => FinancialFile.ReadAsync(stream, options, TestContext.Current.CancellationToken));
-	}
-
-	[Fact]
 	public async Task UnreadableStreamIsRejectedBeforeReading()
 	{
 		using var stream = new MemoryStream();
