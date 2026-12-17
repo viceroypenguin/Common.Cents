@@ -20,6 +20,8 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 	private Section _section;
 	private string? _account;
 
+	private bool UseDecimalComma => options.NumberFormat == QifNumberFormat.DecimalComma;
+
 	public async Task<FinancialDocument> ReadAsync(
 		StreamReader reader,
 		string header,
@@ -228,7 +230,7 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 			return;
 		}
 
-		var price = QifValues.Price(priceText, options.NumberFormat);
+		var price = ExportValues.Price(priceText, UseDecimalComma);
 		if (price == null)
 			_document.Report(ReadDiagnosticCode.InvalidNumber, field.Line, "Invalid security price.");
 		else if (Date(text[(last + 1)..].Trim(' ', '"'), field.Line) is { } date)
@@ -286,7 +288,8 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 		return date;
 	}
 
-	private DateOnly? ParseDate(string text, out bool ambiguous) => QifValues.Date(text, options.DateOrder, out ambiguous);
+	private DateOnly? ParseDate(string text, out bool ambiguous) =>
+		ExportValues.Date(text, (DateComponentOrder)options.DateOrder, out ambiguous, qif: true);
 
 	private decimal? Number(Field? field, bool required = true)
 	{
@@ -299,7 +302,7 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 		}
 
 		var number = field.Code == 'I'
-			? QifValues.Price(text, options.NumberFormat)
+			? ExportValues.Price(text, UseDecimalComma)
 			: ParseAmount(text);
 		if (number == null)
 			_document.Report(ReadDiagnosticCode.InvalidNumber, field.Line, "Invalid amount or quantity.");
@@ -307,5 +310,5 @@ internal sealed partial class QifReader(QifOptions options, QifLegacySectionProb
 		return number;
 	}
 
-	private decimal? ParseAmount(string text) => QifValues.Number(text, options.NumberFormat);
+	private decimal? ParseAmount(string text) => ExportValues.Number(text, UseDecimalComma);
 }
