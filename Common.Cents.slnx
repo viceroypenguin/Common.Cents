@@ -13,6 +13,7 @@
   </Folder>
   <Folder Name="/.root/workflows/">
     <File Path=".github/workflows/build.yml" />
+    <File Path=".github/workflows/release.yml" />
   </Folder>
   <Folder Name="/Source/">
     <Project Path="src/Common.Cents/Common.Cents.csproj" />
