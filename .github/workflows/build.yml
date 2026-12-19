@@ -1,24 +1,27 @@
 name: Build
 
-on:
+on: 
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: 
+      - 'main'
+    paths-ignore:
+      - '**/readme.md'
   pull_request:
-
-permissions:
-  contents: read
+    types: [opened, synchronize, reopened]
 
 jobs:
   build:
+
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v7
       with:
-        fetch-depth: 0
+        fetch-depth: '0'
 
-    - uses: actions/setup-dotnet@v6
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: |
           8.0.x
@@ -27,13 +30,20 @@ jobs:
 
     - name: Restore tools
       run: dotnet tool restore
+
     - name: Restore dependencies
       run: dotnet restore
     - name: Build
       run: dotnet build -c Release --no-restore
     - name: Test
-      run: dotnet test -c Release --no-build --max-parallel-test-modules 1 -- --coverage --coverage-output-format cobertura --coverage-settings ./coverage-settings.xml
-    - name: Package
-      run: dotnet pack -c Release --no-build -o nupkgs
-    - name: Validate package
+      run: dotnet test -c Release --no-build -- --coverage --coverage-output-format cobertura --coverage-settings ./coverage-settings.xml
+
+    - name: Package 
+      run: dotnet pack -c Release --no-build --property:PackageOutputPath=../../nupkgs
+    - name: Validate Package 
       run: dotnet tool run dotnet-validate -- package local ./nupkgs/*.nupkg
+
+    - name: Coveralls
+      uses: coverallsapp/github-action@v2
+      with:
+        files: 'TestResults/*.cobertura.xml'
